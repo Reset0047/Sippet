@@ -15,7 +15,7 @@ pet = tmp / 'icon_120x110.rgba'
 subprocess.run(['node', '-e', js, root / 'Resources/art.js', pet], check=True)
 icon = Image.open(out / 'widget_day.png').convert('RGBA').crop((90, 34, 154, 98)); p = load(pet)
 icon.alpha_composite(p, (0, 0), (28, 34, 92, 98))
-cat = root / 'App/Assets.xcassets'; ico = cat / 'AppIcon.appiconset'; ico.mkdir(parents=True, exist_ok=True)
+cat = root / 'Config/Assets.xcassets'; ico = cat / 'AppIcon.appiconset'; ico.mkdir(parents=True, exist_ok=True)
 icon.convert('RGB').resize((1024, 1024), Image.NEAREST).save(ico / 'icon.png', optimize=True)
 info = {'info': {'author': 'xcode', 'version': 1}}
 (cat / 'Contents.json').write_text(json.dumps(info, indent=2))

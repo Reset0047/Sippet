@@ -24,10 +24,12 @@ jobs:
         run: |
           mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Sippet.app Payload/
           # A throwaway signature that only carries the app group request. The sideloading tool replaces it.
-          codesign --force --sign - --entitlements Widget/SippetWidget.entitlements Payload/Sippet.app/PlugIns/SippetWidget.appex
-          codesign --force --sign - --entitlements App/Sippet.entitlements Payload/Sippet.app
+          codesign --force --sign - --entitlements Config/Widget.entitlements Payload/Sippet.app/PlugIns/SippetWidget.appex
+          codesign --force --sign - --entitlements Config/App.entitlements Payload/Sippet.app
           codesign --display --entitlements - Payload/Sippet.app
           zip -qry Sippet.ipa Payload
+          # Apple's own button list, to compare with the one in Metadata/
+          cat Payload/Sippet.app/PlugIns/SippetWidget.appex/Metadata.appintents/extract.actionsdata
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,8 +51,6 @@ jobs:
           xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/Sippet.app
           xcrun simctl launch "$PHONE" com.reset.sippet -sample && sleep 8
           xcrun simctl io "$PHONE" screenshot app.png
-          xcrun simctl launch --terminate-running-process "$PHONE" com.reset.sippet -sample -widget && sleep 8
-          xcrun simctl io "$PHONE" screenshot widget.png
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots

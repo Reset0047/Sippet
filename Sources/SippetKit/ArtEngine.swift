@@ -5,8 +5,8 @@ import UIKit
 import WidgetKit
 
 /// Runs Resources/art.js and hands its pixels to SwiftUI.
-final class ArtEngine {
-    static let shared = ArtEngine()
+public final class ArtEngine {
+    public static let shared = ArtEngine()
     private let context: JSContext?
     private let art: JSValue?
 
@@ -20,7 +20,7 @@ final class ArtEngine {
         art = context?.objectForKeyedSubscript("art")
     }
 
-    func draw(_ picture: String, _ arguments: [Any]) -> CGImage? {
+    public func draw(_ picture: String, _ arguments: [Any]) -> CGImage? {
         guard let context,
               let canvas = art?.invokeMethod(picture, withArguments: arguments), canvas.isObject,
               let pixels = canvas.forProperty("px"), pixels.isObject,
@@ -37,16 +37,20 @@ final class ArtEngine {
                        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 
-    static func scenery(_ place: String, _ theme: String) -> CGImage? {
+    public static func scenery(_ place: String, _ theme: String) -> CGImage? {
         UIImage(named: "\(place)_\(theme)")?.cgImage
     }
 }
 
 /// A picture whose pixels stay square and sharp.
-struct Pixels: View {
+public struct Pixels: View {
     let image: CGImage?
 
-    var body: some View {
+    public init(image: CGImage?) {
+        self.image = image
+    }
+
+    public var body: some View {
         if let image {
             Image(decorative: image, scale: 1)
                 .resizable()

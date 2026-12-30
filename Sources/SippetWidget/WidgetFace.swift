@@ -1,4 +1,5 @@
 import AppIntents
+import SippetKit
 import SwiftUI
 
 /// The large widget. Its grid is 169 x 177 so that one art pixel is exactly six screen pixels on an iPhone 16.

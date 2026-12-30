@@ -1,25 +1,42 @@
 import Foundation
 
 /// Everything the art code needs to know to draw one moment.
-struct Look: Hashable {
-    struct Day: Hashable {
-        var fill: Double
-        var letter: String
+public struct Look: Hashable {
+    public struct Day: Hashable {
+        public var fill: Double
+        public var letter: String
+
+        public init(fill: Double, letter: String) {
+            self.fill = fill
+            self.letter = letter
+        }
     }
 
-    var theme: String
-    var ml: Int
-    var goal: Int
-    var cup: Int
-    var hour: Int
-    var minutesSinceCup: Int
-    var effect: String
-    var streak: Int
-    var week: [Day]
+    public var theme: String
+    public var ml: Int
+    public var goal: Int
+    public var cup: Int
+    public var hour: Int
+    public var minutesSinceCup: Int
+    public var effect: String
+    public var streak: Int
+    public var week: [Day]
 
-    var level: Double { min(1, Double(ml) / Double(goal)) }
+    public init(theme: String, ml: Int, goal: Int, cup: Int, hour: Int, minutesSinceCup: Int, effect: String, streak: Int, week: [Day]) {
+        self.theme = theme
+        self.ml = ml
+        self.goal = goal
+        self.cup = cup
+        self.hour = hour
+        self.minutesSinceCup = minutesSinceCup
+        self.effect = effect
+        self.streak = streak
+        self.week = week
+    }
 
-    static func make(_ data: SipData, at now: Date) -> Look {
+    public var level: Double { min(1, Double(ml) / Double(goal)) }
+
+    public static func make(_ data: SipData, at now: Date) -> Look {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         let goal = max(1, data.goalML)
@@ -51,7 +68,7 @@ struct Look: Hashable {
                     minutesSinceCup: since, effect: effect, streak: streak, week: week)
     }
 
-    static func theme(_ hour: Int) -> String {
+    public static func theme(_ hour: Int) -> String {
         switch hour {
         case 5..<8: return "dawn"
         case 8..<16: return "day"
@@ -61,7 +78,7 @@ struct Look: Hashable {
     }
 
     /// The moments in the next day when the picture changes without a tap.
-    static func changes(_ data: SipData, after now: Date) -> [Date] {
+    public static func changes(_ data: SipData, after now: Date) -> [Date] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         var dates: Set<Date> = [now]
@@ -79,7 +96,7 @@ struct Look: Hashable {
         return dates.filter { $0 >= now && $0 <= now.addingTimeInterval(26 * 3600) }.sorted()
     }
 
-    var js: [String: Any] {
+    public var js: [String: Any] {
         ["th": theme, "ml": ml, "goal": goal, "cup": cup, "hour": hour, "since": minutesSinceCup, "fx": effect,
          "streak": streak, "week": week.map { ["f": $0.fill, "l": $0.letter] as [String: Any] }]
     }
