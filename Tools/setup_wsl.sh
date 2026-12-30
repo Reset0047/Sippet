@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gets Ubuntu on Windows (WSL) ready to build Sippet: Swift, xtool and the iPhone connection.
+# Gets Ubuntu on Windows (WSL) ready to build Sippet: Swift and xtool, plus tools for installing over a cable.
 # It asks for your Ubuntu password once. It never asks for your Apple ID. Safe to run again.
 set -euo pipefail
 
@@ -37,4 +37,4 @@ echo
 swift --version
 xtool --version
 echo
-echo "Ready. Close this window, open Ubuntu again, and run: xtool setup"
+echo "Ready. Close this window and open Ubuntu again. Next: xtool sdk install PATH_TO_XCODE.xip"

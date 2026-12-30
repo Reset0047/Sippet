@@ -5,12 +5,11 @@ It needs iOS 17 or later, and the app's screen is laid out for iPhone 16.
 
 ## Build it on Windows 11 with xtool
 
-You need an iPhone cable, an Apple ID (free is fine) and about 30 GB of free space.
+You need about 30 GB of free space and an Apple ID to download Xcode.
 
 1. **Ubuntu.** In PowerShell as administrator, run this, restart if asked, then open Ubuntu and pick a user name and password:
    ```powershell
    wsl --install -d Ubuntu-24.04
-   winget install --exact dorssel.usbipd-win
    ```
 2. **Xcode.** Download Xcode 27.1 (the `.xip` file) from <https://developer.apple.com/download/all/?q=Xcode>. Don't open it.
 3. **Tools.** In Ubuntu:
@@ -18,20 +17,25 @@ You need an iPhone cable, an Apple ID (free is fine) and about 30 GB of free spa
    git clone https://github.com/Reset0047/sippet && cd sippet
    ./Tools/setup_wsl.sh
    ```
-4. **Sign in.** Open Ubuntu again and run `xtool setup`. Pick **Password**, sign in, then give it the path to the Xcode file, such as `/mnt/c/Users/NAME/Downloads/Xcode_27.1.xip`.
-5. **iPhone.** Plug it in, unlock it and tap **Trust**. In PowerShell as administrator, find its BUSID and hand it to Ubuntu:
-   ```powershell
-   usbipd list
-   usbipd bind --busid BUSID
-   usbipd attach --wsl --busid BUSID
+4. **Apple's parts.** Open Ubuntu again and point xtool at the Xcode file. Change `NAME` and the file name to match yours:
+   ```bash
+   xtool sdk install /mnt/c/Users/NAME/Downloads/Xcode_27.1.xip
    ```
-   Then `xtool devices` in Ubuntu should show the phone.
-6. **Install.** In Ubuntu, in the `sippet` folder: `xtool dev`
+5. **Build.**
+   ```bash
+   cd ~/sippet && xtool dev build --configuration release --ipa
+   ```
+   The app is `xtool/Sippet.ipa`.
 
-The first time, iOS also wants two switches: **Settings > Privacy & Security > Developer Mode**, and
-**Settings > General > VPN & Device Management**, where you trust your own Apple ID.
+Get that file onto the phone and open it in any sideloading app. Keep **app extensions** (also called plugins), because the
+widget is one, and **app groups**, because the app and the widget share their data through them.
 
-With a free Apple ID the app stops opening after 7 days. Run `xtool dev` again to renew it. Your cups stay.
+### Or install over a cable, without a sideloading app
+
+Run `xtool setup` and sign in with an Apple ID. In PowerShell as administrator, run
+`winget install --exact dorssel.usbipd-win`, find the phone with `usbipd list`, then hand it to Ubuntu with
+`usbipd bind --busid BUSID` and `usbipd attach --wsl --busid BUSID`. After that, `xtool dev` builds and installs in one go.
+With a free Apple ID the app stops opening after 7 days, and running `xtool dev` again renews it.
 
 ## Build it on GitHub
 
