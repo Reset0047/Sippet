@@ -5,9 +5,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: build
+  cancel-in-progress: true
 jobs:
   ipa:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen generate
@@ -30,7 +33,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "build-${{ github.run_number }}" Sippet.ipa --target "$GITHUB_SHA" --title "Sippet build ${{ github.run_number }}" --notes "Download Sippet.ipa and sideload it."
   pictures:
-    runs-on: macos-15
+    runs-on: macos-26
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
