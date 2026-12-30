@@ -1,0 +1,54 @@
+name: Build the app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: Compile
+        run: >
+          xcodebuild build -project Sippet.xcodeproj -scheme Sippet -configuration Release
+          -destination 'generic/platform=iOS' -derivedDataPath build
+          CURRENT_PROJECT_VERSION=${{ github.run_number }}
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - name: Pack the IPA
+        run: |
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Sippet.app Payload/
+          # A throwaway signature that only carries the app group request. The sideloading tool replaces it.
+          codesign --force --sign - --entitlements Widget/SippetWidget.entitlements Payload/Sippet.app/PlugIns/SippetWidget.appex
+          codesign --force --sign - --entitlements App/Sippet.entitlements Payload/Sippet.app
+          codesign --display --entitlements - Payload/Sippet.app
+          zip -qry Sippet.ipa Payload
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${{ github.run_number }}" Sippet.ipa --target "$GITHUB_SHA" --title "Sippet build ${{ github.run_number }}" --notes "Download Sippet.ipa and sideload it."
+  pictures:
+    runs-on: macos-15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: Build for the simulator
+        run: >
+          xcodebuild build -project Sippet.xcodeproj -scheme Sippet -configuration Debug
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      - name: Take screenshots
+        run: |
+          PHONE=$(xcrun simctl create shots "iPhone 16")
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/Sippet.app
+          xcrun simctl launch "$PHONE" com.reset.sippet -sample && sleep 8
+          xcrun simctl io "$PHONE" screenshot app.png
+          xcrun simctl launch --terminate-running-process "$PHONE" com.reset.sippet -sample -widget && sleep 8
+          xcrun simctl io "$PHONE" screenshot widget.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: "*.png"

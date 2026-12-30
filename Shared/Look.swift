@@ -1,0 +1,86 @@
+import Foundation
+
+/// Everything the art code needs to know to draw one moment.
+struct Look: Hashable {
+    struct Day: Hashable {
+        var fill: Double
+        var letter: String
+    }
+
+    var theme: String
+    var ml: Int
+    var goal: Int
+    var cup: Int
+    var hour: Int
+    var minutesSinceCup: Int
+    var effect: String
+    var streak: Int
+    var week: [Day]
+
+    var level: Double { min(1, Double(ml) / Double(goal)) }
+
+    static func make(_ data: SipData, at now: Date) -> Look {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let goal = max(1, data.goalML)
+        var totals: [Date: Int] = [:]
+        for cup in data.cups where cup.at <= now { totals[calendar.startOfDay(for: cup.at), default: 0] += cup.ml }
+
+        func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today) ?? today }
+
+        let letters = ["S", "M", "T", "W", "T", "F", "S"]
+        let week = (-6...0).map { offset -> Day in
+            let date = day(offset)
+            let weekday = calendar.component(.weekday, from: date)
+            return Day(fill: Double(totals[date] ?? 0) / Double(goal), letter: letters[(weekday - 1) % 7])
+        }
+
+        var streak = 0
+        var back = (totals[today] ?? 0) >= goal ? 0 : -1
+        while (totals[day(back)] ?? 0) >= goal { streak += 1; back -= 1 }
+
+        let lastToday = data.cups(on: now).map(\.at).filter { $0 <= now }.max()
+        let since = lastToday.map { Int(now.timeIntervalSince($0) / 60) } ?? -1
+
+        var effect = ""
+        if let last = lastToday, now.timeIntervalSince(last) < 3 { effect = "drink" }
+        if let pet = data.lastPet, (0..<3).contains(now.timeIntervalSince(pet)), pet > (lastToday ?? .distantPast) { effect = "pet" }
+
+        let hour = calendar.component(.hour, from: now)
+        return Look(theme: theme(hour), ml: totals[today] ?? 0, goal: goal, cup: data.cupML, hour: hour,
+                    minutesSinceCup: since, effect: effect, streak: streak, week: week)
+    }
+
+    static func theme(_ hour: Int) -> String {
+        switch hour {
+        case 5..<8: return "dawn"
+        case 8..<16: return "day"
+        case 16..<19: return "sunset"
+        default: return "night"
+        }
+    }
+
+    /// The moments in the next day when the picture changes without a tap.
+    static func changes(_ data: SipData, after now: Date) -> [Date] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        var dates: Set<Date> = [now]
+        for offset in 0...1 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
+            for hour in [0, 5, 8, 10, 16, 19, 23] {
+                if let date = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day) { dates.insert(date) }
+            }
+        }
+        if let last = data.lastCup {
+            dates.insert(last.addingTimeInterval(3.1))
+            dates.insert(last.addingTimeInterval(120 * 60 + 1))
+        }
+        if let pet = data.lastPet { dates.insert(pet.addingTimeInterval(3.1)) }
+        return dates.filter { $0 >= now && $0 <= now.addingTimeInterval(26 * 3600) }.sorted()
+    }
+
+    var js: [String: Any] {
+        ["th": theme, "ml": ml, "goal": goal, "cup": cup, "hour": hour, "since": minutesSinceCup, "fx": effect,
+         "streak": streak, "week": week.map { ["f": $0.fill, "l": $0.letter] as [String: Any] }]
+    }
+}

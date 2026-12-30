@@ -1,0 +1,49 @@
+import SwiftUI
+import WidgetKit
+
+struct LakeEntry: TimelineEntry {
+    let date: Date
+    let look: Look
+}
+
+struct LakeProvider: TimelineProvider {
+    func placeholder(in context: Context) -> LakeEntry { sample }
+
+    func getSnapshot(in context: Context, completion: @escaping (LakeEntry) -> Void) {
+        completion(context.isPreview ? sample : LakeEntry(date: .now, look: .make(Store.load(), at: .now)))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<LakeEntry>) -> Void) {
+        let data = Store.load()
+        let entries = Look.changes(data, after: .now).map { LakeEntry(date: $0, look: .make(data, at: $0)) }
+        completion(Timeline(entries: entries, policy: .atEnd))
+    }
+
+    /// Shown in the widget gallery.
+    private var sample: LakeEntry {
+        let fills = [1.2, 0.75, 1.05, 0.3, 0.75, 1.05, 0.75]
+        let week = zip(fills, ["T", "F", "S", "S", "M", "T", "W"]).map { Look.Day(fill: $0.0, letter: $0.1) }
+        return LakeEntry(date: .now, look: Look(theme: "day", ml: 1500, goal: 2000, cup: 300, hour: 14, minutesSinceCup: 20,
+                                                effect: "", streak: 3, week: week))
+    }
+}
+
+struct LakeWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "lake", provider: LakeProvider()) { entry in
+            WidgetFace(look: entry.look)
+                .containerBackground(for: .widget) { Color.black }
+        }
+        .configurationDisplayName("Lake")
+        .description("Your pet by the lake. Tap to drink.")
+        .supportedFamilies([.systemLarge])
+        .contentMarginsDisabled()
+    }
+}
+
+@main
+struct SippetWidgets: WidgetBundle {
+    var body: some Widget {
+        LakeWidget()
+    }
+}
