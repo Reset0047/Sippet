@@ -35,6 +35,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "build-${{ github.run_number }}" Sippet.ipa --target "$GITHUB_SHA" --title "Sippet build ${{ github.run_number }}" --notes "Download Sippet.ipa and sideload it."
   pictures:
+    needs: ipa
     runs-on: macos-26
     continue-on-error: true
     steps:
@@ -51,7 +52,8 @@ jobs:
           xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/Sippet.app
           xcrun simctl launch "$PHONE" com.reset.sippet -sample && sleep 8
           xcrun simctl io "$PHONE" screenshot app.png
-      - uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: "*.png"
+          xcrun simctl spawn "$PHONE" log show --last 2m --style compact --predicate 'process == "Sippet"' | grep -iE "fault|error|crash" | head -20 || true
+      - name: Add them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "build-${{ github.run_number }}" *.png
