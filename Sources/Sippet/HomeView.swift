@@ -20,6 +20,15 @@ final class HomeModel: ObservableObject {
         look = Look.make(Store.load(), at: .now)
     }
 
+    /// After a change from somewhere else, such as the Dynamic Island. The water level then moves as if it was tapped here.
+    func follow() {
+        let before = look.level
+        refresh()
+        guard look.level != before else { return }
+        levelBefore = before
+        lastTap = .now
+    }
+
     func drink() { act { $0.drink() } }
     func undo() { act { $0.undo() } }
     func pet() { act { $0.lastPet = .now } }
@@ -32,7 +41,7 @@ final class HomeModel: ObservableObject {
         refresh()
         WidgetCenter.shared.reloadAllTimelines()
         Task {
-            await LiveLake.update(mayStart: true)
+            await LiveLake.update()
             await HealthSync.update()
         }
         Task {
@@ -85,11 +94,12 @@ struct HomeView: View {
         .background(.black)
         .sensoryFeedback(.impact, trigger: model.taps)
         .onReceive(clock) { _ in model.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: Store.changed).receive(on: DispatchQueue.main)) { _ in model.follow() }
         .onChange(of: phase) { _, now in 
             guard now == .active else { return }
             model.refresh()
             Task {
-                await LiveLake.update(mayStart: true)
+                await LiveLake.update()
                 await HealthSync.update()
             }
          }

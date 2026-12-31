@@ -60,7 +60,7 @@ struct SettingsView: View {
             }
             WidgetCenter.shared.reloadAllTimelines()
             Task {
-                await LiveLake.update(mayStart: true)
+                await LiveLake.update()
                 await HealthSync.update()
             }
         }

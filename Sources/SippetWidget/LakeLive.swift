@@ -8,11 +8,11 @@ import WidgetKit
 struct LakeLive: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LakeActivity.self) { context in
-            LiveCard(look: context.state.rightNow(thirsty: context.isStale))
+            LiveCard(look: context.state.rightNow(stale: context.isStale))
                 .activityBackgroundTint(.black)
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            let look = context.state.rightNow(thirsty: context.isStale)
+            let look = context.state.rightNow(stale: context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Piece("name", look).padding(.leading, 28).padding(.top, 8)

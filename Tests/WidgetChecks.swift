@@ -23,29 +23,46 @@ final class WidgetChecks: XCTestCase {
         add(page: 1, "medium")
         tap("Drink", "medium-1drink")
         tap("Undo", "medium-2undo")
-        tap("Pet", "medium-3pet")
         add(page: 2, "large")
-        tap("Undo", "large-1undo")
-        tap("Drink", "large-2drink")
-        tap("Undo", "large-3undo")
-        tap("Pet", "large-4pet")
+        tap("Drink", "large-1drink")
+        tap("Undo", "large-2undo")
+        tap("Pet", "large-3pet")
+        // A person doesn't wait between taps.
+        fast("Drink", 4, "large-4fast-drinks")
+        fast("Undo", 2, "large-5fast-undos")
+        XCUIApplication().terminate()
+        sleep(2)
+        fast("Drink", 1, "large-6app-closed")
     }
 
-    /// Taps the topmost button with this label, which belongs to the widget that was added last.
-    private func tap(_ label: String, _ name: String) {
+    private func fast(_ label: String, _ times: Int, _ name: String) {
+        guard let button = spot(label) else { return stuck("\(name) has no button") }
+        for _ in 0..<times { button.tap() }
+        sleep(1)
+        keep("\(name)-after1s")
+        sleep(6)
+        keep("\(name)-z")
+    }
+
+    /// The topmost button with this label, which belongs to the widget that was added last.
+    private func spot(_ label: String) -> XCUICoordinate? {
         let screen = home.frame
         let all = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).allElementsBoundByIndex
-        let seen = all.map { ($0, $0.frame) }.filter { screen.contains($0.1) && $0.1.width > 20 && $0.1.minY > 50 }
-        guard let button = seen.min(by: { $0.1.minY < $1.1.minY }) else { return stuck("\(name) has no button") }
+        let seen = all.map(\.frame).filter { screen.contains($0) && $0.width > 20 && $0.minY > 50 }
+        guard let box = seen.min(by: { $0.minY < $1.minY }) else { return nil }
+        return home.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: box.midX, dy: box.midY))
+    }
+
+    private func tap(_ label: String, _ name: String) {
+        guard let button = spot(label) else { return stuck("\(name) has no button") }
         keep("\(name)-0")
         let start = Date.now
-        home.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: button.1.midX, dy: button.1.midY)).tap()
-        for _ in 0..<12 {
+        button.tap()
+        for _ in 0..<5 {
             let picture = XCUIScreen.main.screenshot()
             save(picture, String(format: "%@-t%05.2f", name, Date.now.timeIntervalSince(start)))
-            usleep(150_000)
         }
-        sleep(3)
+        sleep(5)
         keep("\(name)-z")
     }
 

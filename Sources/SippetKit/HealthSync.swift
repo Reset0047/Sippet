@@ -18,8 +18,14 @@ public enum HealthSync {
         return store.authorizationStatus(for: water) == .sharingAuthorized
     }
 
-    /// Brings Health in line with the saved cups. Safe to call often, from the app and the widget.
+    private static let line = Line()
+
+    /// Brings Health in line with the saved cups. Safe to call often.
     public static func update() async {
+        await line.run { await copy() }
+    }
+
+    private static func copy() async {
         let data = Store.load()
         guard let health = data.health, health.on,
               HKHealthStore.isHealthDataAvailable(),

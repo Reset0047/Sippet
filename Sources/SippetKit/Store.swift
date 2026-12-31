@@ -81,12 +81,36 @@ public enum Store {
 
     @discardableResult
     public static func change(_ edit: (inout SipData) -> Void) -> SipData {
-        var data = load()
-        edit(&data)
-        // Only the app starts the shared file, because only the app can bring over earlier data.
-        if isWidget, isShared, read() == nil { return data }
-        if let raw = try? JSONEncoder().encode(data) { write(raw) }
-        return data
+        let result = oneAtATime {
+            var data = load()
+            edit(&data)
+            // Only the app starts the shared file, because only the app can bring over earlier data.
+            if isWidget, isShared, read() == nil { return data }
+            if let raw = try? JSONEncoder().encode(data) { write(raw) }
+            return data
+        }
+        NotificationCenter.default.post(name: changed, object: nil)
+        return result
+    }
+
+    /// Posted after every change that was made in this process.
+    public static let changed = Notification.Name("SippetStoreChanged")
+
+    private static let gate = NSLock()
+
+    /// Two quick taps, or the app and the widget, must not overwrite each other's change.
+    private static func oneAtATime<T>(_ work: () -> T) -> T {
+        gate.lock()
+        defer { gate.unlock() }
+        guard case .folder(let folder) = place else { return work() }
+        let file = open(folder.appendingPathComponent("sippet.lock").path, O_CREAT | O_RDWR, 0o600)
+        guard file >= 0 else { return work() }
+        flock(file, LOCK_EX)
+        defer {
+            flock(file, LOCK_UN)
+            close(file)
+        }
+        return work()
     }
 
     // MARK: Reading and writing

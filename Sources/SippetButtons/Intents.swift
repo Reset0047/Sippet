@@ -2,10 +2,13 @@ import AppIntents
 import SippetKit
 import WidgetKit
 
-// The buttons of the widgets, the live card and the Dynamic Island. Both the app and the widget contain this folder.
-// Drink and Undo are LiveActivityIntents, so iOS runs them in the app, where the live card can be changed.
+// What the buttons do. Both the app and the widget contain this folder.
+//
+// Measured on a simulated iPhone 16: a widget button that runs in the app needs about five seconds until the widget
+// changes, and taps can get stuck. One that runs in the widget needs about 0.3 seconds. But only the app may change the
+// live card. So widget buttons save the cup in the widget and then hand the card over to the app with RefreshCardIntent.
 
-/// For the live card, the Dynamic Island, the Action button and Siri.
+/// For the live card, the Dynamic Island, the Action button and Siri. Runs in the app, because it is a LiveActivityIntent.
 struct DrinkIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Log a cup"
     static let description = IntentDescription("Adds one cup of water to today.")
@@ -14,41 +17,36 @@ struct DrinkIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         Store.change { $0.drink() }
-        await LiveLake.update(mayStart: true)
-        Later.run {
-            WidgetCenter.shared.reloadAllTimelines()
-            await HealthSync.update()
-        }
+        await LiveLake.update()
+        WidgetCenter.shared.reloadAllTimelines()
+        await HealthSync.update()
         return .result()
     }
 }
 
-// iOS redraws a tapped widget only after perform() has returned, so these two do nothing but save.
-// Everything else follows afterwards.
-
-struct WidgetDrinkIntent: LiveActivityIntent {
+struct WidgetDrinkIntent: AppIntent {
     static let title: LocalizedStringResource = "Drink from the widget"
     static let isDiscoverable = false
 
     init() {}
 
-    func perform() async throws -> some IntentResult {
+    func perform() async throws -> some IntentResult & OpensIntent {
         Store.change { $0.drink() }
-        await afterWidgetTap(mayStart: true)
-        return .result()
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result(opensIntent: RefreshCardIntent())
     }
 }
 
-struct WidgetUndoIntent: LiveActivityIntent {
+struct WidgetUndoIntent: AppIntent {
     static let title: LocalizedStringResource = "Undo from the widget"
     static let isDiscoverable = false
 
     init() {}
 
-    func perform() async throws -> some IntentResult {
+    func perform() async throws -> some IntentResult & OpensIntent {
         Store.change { $0.undo() }
-        await afterWidgetTap(mayStart: false)
-        return .result()
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result(opensIntent: RefreshCardIntent())
     }
 }
 
@@ -64,29 +62,16 @@ struct PetIntent: AppIntent {
     }
 }
 
-private func afterWidgetTap(mayStart: Bool) async {
-    // iOS only lets a new live card start while the tap is still being handled. That is the first cup of the day.
-    let starts = mayStart && LiveLake.needsNewCard
-    if starts { await LiveLake.update(mayStart: true) }
-    Later.run {
-        if !starts { await LiveLake.update(mayStart: false) }
-        await HealthSync.update()
-        // For the other Sippet widgets. The tapped one is already up to date.
-        WidgetCenter.shared.reloadAllTimelines()
-    }
-}
+/// Runs in the app, in the background, right after a widget button.
+struct RefreshCardIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Refresh the live card"
+    static let isDiscoverable = false
 
-/// Work that goes on for a moment after a button is done.
-private enum Later {
-    static func run(_ work: @escaping @Sendable () async -> Void) {
-        ProcessInfo.processInfo.performExpiringActivity(withReason: "Updating the live card") { expired in
-            guard !expired else { return }
-            let done = DispatchSemaphore(value: 0)
-            Task {
-                await work()
-                done.signal()
-            }
-            _ = done.wait(timeout: .now() + 10)
-        }
+    init() {}
+
+    func perform() async throws -> some IntentResult {
+        await LiveLake.update()
+        await HealthSync.update()
+        return .result()
     }
 }

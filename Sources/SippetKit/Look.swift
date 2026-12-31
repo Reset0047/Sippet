@@ -21,6 +21,8 @@ public struct Look: Codable, Hashable, Sendable {
     public var effect: String
     public var streak: Int
     public var week: [Day]
+    /// When the counted day began. Optional, so that live cards from earlier versions still open.
+    public var day: Date? = nil
 
     public init(theme: String, ml: Int, goal: Int, cup: Int, hour: Int, minutesSinceCup: Int, effect: String, streak: Int, week: [Day]) {
         self.theme = theme
@@ -64,34 +66,25 @@ public struct Look: Codable, Hashable, Sendable {
         if let pet = data.lastPet, (0..<3).contains(now.timeIntervalSince(pet)), pet > (lastToday ?? .distantPast) { effect = "pet" }
 
         let hour = calendar.component(.hour, from: now)
-        return Look(theme: theme(hour), ml: totals[today] ?? 0, goal: goal, cup: data.cupML, hour: hour,
-                    minutesSinceCup: since, effect: effect, streak: streak, week: week)
-    }
-
-    /// How things will look right after one more cup.
-    public func afterDrink() -> Look {
-        var look = self
-        look.ml += cup
-        look.minutesSinceCup = 0
-        look.effect = "drink"
-        if !look.week.isEmpty { look.week[look.week.count - 1].fill = Double(look.ml) / Double(goal) }
-        if ml < goal, look.ml >= goal { look.streak += 1 }
-        return look
-    }
-
-    /// How things will look right after a pat.
-    public func afterPetting() -> Look {
-        var look = self
-        look.effect = "pet"
+        var look = Look(theme: theme(hour), ml: totals[today] ?? 0, goal: goal, cup: data.cupML, hour: hour,
+                        minutesSinceCup: since, effect: effect, streak: streak, week: week)
+        look.day = today
         return look
     }
 
     /// The same day drawn at this moment. Live cards keep the state they were last given, so the hour is refreshed here.
-    public func rightNow(thirsty: Bool) -> Look {
+    /// stale: the time for which the state was made is over, because the pet got thirsty or a new day began.
+    public func rightNow(stale: Bool) -> Look {
         var look = self
         look.hour = Calendar.current.component(.hour, from: .now)
         look.theme = Look.theme(look.hour)
-        if thirsty { look.minutesSinceCup = max(120, minutesSinceCup) }
+        if let day, !Calendar.current.isDateInToday(day) {
+            look.ml = 0
+            look.minutesSinceCup = -1
+            if ml < goal { look.streak = 0 }
+        } else if stale {
+            look.minutesSinceCup = max(120, minutesSinceCup)
+        }
         return look
     }
 
