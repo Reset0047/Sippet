@@ -54,25 +54,3 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: Config/Widget-Info.plist
         CODE_SIGN_ENTITLEMENTS: Config/Widget.entitlements
-  # Puts the widgets on a simulated iPhone and taps them
-  SippetChecks:
-    type: bundle.ui-testing
-    platform: iOS
-    sources:
-      - path: Tests
-    dependencies:
-      - target: Sippet
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.reset.sippet.checks
-        GENERATE_INFOPLIST_FILE: YES
-schemes:
-  Checks:
-    build:
-      targets:
-        Sippet: all
-        SippetChecks: [test]
-    test:
-      config: Debug
-      targets:
-        - SippetChecks

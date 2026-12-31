@@ -4,6 +4,7 @@ import WidgetKit
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
     @State private var data = Store.load()
     @State private var liveOn = Store.load().liveCard ?? true
     @State private var healthOn = Store.load().health?.on ?? false
@@ -50,20 +51,28 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+        .onChange(of: phase) { _, now in
+            // Leaving the app may be the last chance to save. Coming back, cups from the widgets belong in the list.
+            if now == .active { data.cups = Store.load().cups } else { save() }
+        }
         .onDisappear {
-            Store.change { saved in
-                let known = Set(data.cups.map(\.id))
-                saved.cupML = data.cupML
-                saved.goalML = data.goalML
-                saved.liveCard = liveOn
-                saved.cups.removeAll { !known.contains($0.id) && opened >= $0.at }
-            }
-            WidgetCenter.shared.reloadAllTimelines()
+            save()
             Task {
                 await LiveLake.update(mayStart: true)
                 await HealthSync.update()
             }
         }
+    }
+
+    private func save() {
+        Store.change { saved in
+            let known = Set(data.cups.map(\.id))
+            saved.cupML = data.cupML
+            saved.goalML = data.goalML
+            saved.liveCard = liveOn
+            saved.cups.removeAll { !known.contains($0.id) && opened >= $0.at }
+        }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func setHealth(_ wanted: Bool) {

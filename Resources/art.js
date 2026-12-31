@@ -96,9 +96,10 @@ function pet(q) {
 }
 function heart(x, y) { var k = '#ff7f9c'; r(x + 1, y, 2, 1, k); r(x + 4, y, 2, 1, k); r(x, y + 1, 7, 2, k); r(x + 1, y + 3, 5, 1, k); r(x + 2, y + 4, 3, 1, k); r(x + 3, y + 5, 1, 1, k); }
 // ---------- small parts ----------
-// One day of the week as a tiny pet. f: share of the goal, today: softer rules while the day is still going
+// One day of the week as a tiny pet. f: share of the goal, today: softer rules while the day is still going,
+// dry: whether it droops, if the pet's mood decides that instead of f
 function mini(x, Y, f, today, dry) {
-  var g = f >= 1, lw = dry || f < (today ? .25 : .5), L = 11 - Math.round(Math.min(1, f) * 11);
+  var g = f >= 1, lw = dry === undefined ? f < (today ? .25 : .5) : dry, L = 11 - Math.round(Math.min(1, f) * 11);
   r(x - 4, Y + 11, 3, 1, '#cfe6f7'); r(x + 2, Y + 11, 3, 1, '#cfe6f7');
   [7, 9, 11, 13, 13, 13, 13, 13, 13, 11, 9].forEach(function (w, j) { var h = w >> 1; r(x - h, Y + j, w, 1, j < L ? '#aebfe2' : j === L && !g ? '#c2f0ff' : j > 7 ? '#3f82e6' : '#59a8f7'); r(x - h, Y + j, 1, 1, '#e2effb'); if (j < L) r(x + h, Y + j, 1, 1, '#e2effb'); });
   r(x - 3, Y, 7, 1, '#e2effb'); r(x - 4, Y + 2, 1, 2, WH);
@@ -135,8 +136,8 @@ function mood(s) {
   if (f >= 1) m = { top: 3, face: 'happy', up: true, msg: 'Thank you!' };
   else if (s.hour >= 23 || s.hour < 5) m = { top: Math.max(1, top), face: 'sleep', up: false, msg: 'Zzz' };
   else if (s.ml === 0 && s.hour < 10) m = { top: 1, face: 'cat', up: false, msg: 'Morning!' };
-  else if (top === 0 || (awake && s.since >= 120)) m = { top: 0, face: 'sad', up: false, msg: "I'm thirsty" };
-  else m = { top: top, face: 'cat', up: false, msg: top === 2 ? 'So close!' : 'More?' };
+  else if (s.since < 0 || (awake && s.since >= 120)) m = { top: 0, face: 'sad', up: false, msg: "I'm thirsty" };
+  else m = { top: Math.max(1, top), face: 'cat', up: false, msg: top === 2 ? 'So close!' : 'More?' };
   if (s.fx === 'drink' && f < 1) m = { top: Math.max(1, top), face: 'happy', up: false, msg: 'Yum!' };
   if (s.fx === 'pet') m = { top: Math.max(m.top, 1), face: 'happy', up: true, msg: 'Hehe!' };
   return m;

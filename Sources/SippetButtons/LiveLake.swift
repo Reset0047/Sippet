@@ -66,12 +66,14 @@ enum LiveLake {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    /// When the pet gets thirsty: two hours after the last cup, if that is during the day. Otherwise when the day ends.
+    /// When the pet gets thirsty: two hours after the last cup, but not before 8:00 or after 23:00. Otherwise when the day ends.
     private static func nextChange(_ data: SipData, _ now: Date) -> Date? {
         let calendar = Calendar.current
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
         guard let last = data.lastCup else { return tomorrow }
-        let thirsty = last.addingTimeInterval(120 * 60)
-        return thirsty > now && (8..<23).contains(calendar.component(.hour, from: thirsty)) ? thirsty : tomorrow
+        let morning = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: now) ?? now
+        let thirsty = max(morning, last.addingTimeInterval(120 * 60))
+        let isToday = calendar.isDate(thirsty, inSameDayAs: now) && calendar.component(.hour, from: thirsty) < 23
+        return thirsty > now && isToday ? thirsty : tomorrow
     }
 }

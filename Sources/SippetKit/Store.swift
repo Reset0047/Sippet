@@ -40,7 +40,7 @@ public struct SipData: Codable {
     public func needsNewCard(at now: Date) -> Bool {
         let total = cups(on: now).reduce(0) { $0 + $1.ml }
         guard liveCard != false, total + cupML < goalML else { return false }
-        if let refused = card?.refused, now.timeIntervalSince(refused) < 12 * 3600 { return false }
+        if let refused = card?.refused, Calendar.current.isDate(refused, inSameDayAs: now) { return false }
         guard let started = card?.started else { return true }
         return now.timeIntervalSince(started) > Card.lifetime || (total == 0 && !Calendar.current.isDate(started, inSameDayAs: now))
     }
@@ -259,7 +259,9 @@ private enum Keychain {
         var query = item(group), found: CFTypeRef?
         query[kSecReturnData as String] = true
         let status = SecItemCopyMatching(query as CFDictionary, &found)
-        return (status == errSecSuccess || status == errSecItemNotFound, found as? Data)
+        // After a restart the keychain stays locked until the phone is unlocked once. That still counts as allowed.
+        let allowed = [errSecSuccess, errSecItemNotFound, errSecInteractionNotAllowed].contains(status)
+        return (allowed, found as? Data)
     }
 
     static func write(_ raw: Data, _ group: String) {
