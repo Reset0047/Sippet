@@ -41,7 +41,7 @@ final class HomeModel: ObservableObject {
         refresh()
         WidgetCenter.shared.reloadAllTimelines()
         Task {
-            await LiveLake.update()
+            await LiveLake.update(mayStart: true)
             await HealthSync.update()
         }
         Task {
@@ -99,7 +99,7 @@ struct HomeView: View {
             guard now == .active else { return }
             model.refresh()
             Task {
-                await LiveLake.update()
+                await LiveLake.update(mayStart: true)
                 await HealthSync.update()
             }
          }

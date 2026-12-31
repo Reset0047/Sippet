@@ -31,7 +31,7 @@ struct SettingsView: View {
                 Section {
                     Toggle("Live card and Dynamic Island", isOn: $liveOn)
                 } footer: {
-                    Text("Appears with your first cup of the day and leaves when you reach your goal.")
+                    Text("Appears with your first cup of the day. iOS takes it down after about eight hours.")
                 }
                 Section {
                     Toggle("Save to Apple Health", isOn: Binding(get: { healthOn }, set: { setHealth($0) }))
@@ -60,7 +60,7 @@ struct SettingsView: View {
             }
             WidgetCenter.shared.reloadAllTimelines()
             Task {
-                await LiveLake.update()
+                await LiveLake.update(mayStart: true)
                 await HealthSync.update()
             }
         }

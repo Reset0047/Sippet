@@ -19,8 +19,31 @@ public struct SipData: Codable {
     public var lastPet: Date? = nil
     /// Whether the live card and Dynamic Island are wanted. Nothing saved means yes.
     public var liveCard: Bool? = nil
+    /// What the app last knew about the live card.
+    public var card: Card? = nil
     /// Optional, so that files saved before Apple Health support still open.
     public var health: Health? = nil
+
+    public struct Card: Codable {
+        public var started: Date? = nil
+        /// When a new card was last unwanted: swiped away, or iOS said no because Live Activities are turned off.
+        public var refused: Date? = nil
+
+        /// iOS ends a card after eight hours, so it is replaced a little before that.
+        public static let lifetime: TimeInterval = 7 * 3600
+
+        public init() {}
+    }
+
+    /// Whether the next cup has to put up a new card. Only the app can do that, which takes a few seconds,
+    /// so this is true for the first cup of the day and at most once more later on.
+    public func needsNewCard(at now: Date) -> Bool {
+        let total = cups(on: now).reduce(0) { $0 + $1.ml }
+        guard liveCard != false, total + cupML < goalML else { return false }
+        if let refused = card?.refused, now.timeIntervalSince(refused) < 12 * 3600 { return false }
+        guard let started = card?.started else { return true }
+        return now.timeIntervalSince(started) > Card.lifetime || (total == 0 && !Calendar.current.isDate(started, inSameDayAs: now))
+    }
 
     public struct Health: Codable {
         public var on = false

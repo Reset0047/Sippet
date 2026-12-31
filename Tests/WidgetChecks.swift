@@ -7,32 +7,40 @@ final class WidgetChecks: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = true
-        let app = XCUIApplication()
-        app.launchArguments = ["-sample"]
-        app.launch()
-        sleep(5)
-        keep("app")
-        XCUIDevice.shared.press(.home)
-        sleep(4)
-        keep("island")
     }
 
-    func testAllSizes() {
-        add(page: 0, "small", first: true)
-        tap("Drink", "small-1drink")
-        add(page: 1, "medium")
-        tap("Drink", "medium-1drink")
-        tap("Undo", "medium-2undo")
-        add(page: 2, "large")
-        tap("Drink", "large-1drink")
-        tap("Undo", "large-2undo")
-        tap("Pet", "large-3pet")
-        // A person doesn't wait between taps.
-        fast("Drink", 4, "large-4fast-drinks")
-        fast("Undo", 2, "large-5fast-undos")
+    private func open(_ argument: String) {
+        let app = XCUIApplication()
+        app.launchArguments = [argument]
+        app.launch()
+        sleep(5)
+        keep("app" + argument)
+        XCUIDevice.shared.press(.home)
+        sleep(4)
+    }
+
+    /// An empty day: the first cup from the widget has to bring up the island, and it must follow everything after that.
+    func testIsland() {
+        open("-empty")
+        add(page: 2, "large", first: true)
+        tap("Drink", "a-1first-cup")
+        sleep(4)
+        tap("Drink", "a-2second-cup")
+        fast("Drink", 5, "a-3to-the-goal")
+        fast("Undo", 3, "a-4undo-three")
         XCUIApplication().terminate()
         sleep(2)
-        fast("Drink", 1, "large-6app-closed")
+        fast("Drink", 1, "a-5app-closed")
+    }
+
+    func testOtherSizes() {
+        open("-sample")
+        add(page: 0, "small")
+        tap("Drink", "b-1small-drink")
+        add(page: 1, "medium")
+        tap("Drink", "b-2medium-drink")
+        tap("Undo", "b-3medium-undo")
+        tap("Pet", "b-4medium-pet")
     }
 
     private func fast(_ label: String, _ times: Int, _ name: String) {

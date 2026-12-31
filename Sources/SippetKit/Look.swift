@@ -72,6 +72,17 @@ public struct Look: Codable, Hashable, Sendable {
         return look
     }
 
+    /// How things will look right after one more cup.
+    public func afterDrink() -> Look {
+        var look = self
+        look.ml += cup
+        look.minutesSinceCup = 0
+        look.effect = "drink"
+        if !look.week.isEmpty { look.week[look.week.count - 1].fill = Double(look.ml) / Double(goal) }
+        if ml < goal, look.ml >= goal { look.streak += 1 }
+        return look
+    }
+
     /// The same day drawn at this moment. Live cards keep the state they were last given, so the hour is refreshed here.
     /// stale: the time for which the state was made is over, because the pet got thirsty or a new day began.
     public func rightNow(stale: Bool) -> Look {
@@ -113,6 +124,7 @@ public struct Look: Codable, Hashable, Sendable {
             dates.insert(last.addingTimeInterval(120 * 60 + 1))
         }
         if let pet = data.lastPet { dates.insert(pet.addingTimeInterval(3.1)) }
+        if let started = data.card?.started { dates.insert(started.addingTimeInterval(SipData.Card.lifetime + 1)) }
         return dates.filter { $0 >= now && $0 <= now.addingTimeInterval(26 * 3600) }.sorted()
     }
 

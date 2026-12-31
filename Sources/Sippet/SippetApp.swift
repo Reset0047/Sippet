@@ -6,6 +6,7 @@ struct SippetApp: App {
     init() {
         #if DEBUG
         if CommandLine.arguments.contains("-sample") { Samples.fill() }
+        if CommandLine.arguments.contains("-empty") { Store.change { $0 = SipData() } }
         #endif
     }
 

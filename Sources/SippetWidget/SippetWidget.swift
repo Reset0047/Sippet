@@ -5,19 +5,31 @@ import WidgetKit
 struct LakeEntry: TimelineEntry {
     let date: Date
     let look: Look
+    /// See SipData.needsNewCard.
+    var startsCard = false
+
+    init(date: Date, look: Look) {
+        self.date = date
+        self.look = look
+    }
+
+    init(_ data: SipData, at date: Date) {
+        self.init(date: date, look: .make(data, at: date))
+        startsCard = data.needsNewCard(at: date)
+    }
 }
 
 struct LakeProvider: TimelineProvider {
     func placeholder(in context: Context) -> LakeEntry { sample }
 
     func getSnapshot(in context: Context, completion: @escaping (LakeEntry) -> Void) {
-        completion(context.isPreview ? sample : LakeEntry(date: .now, look: .make(Store.load(), at: .now)))
+        completion(context.isPreview ? sample : LakeEntry(Store.load(), at: .now))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<LakeEntry>) -> Void) {
         let data = Store.load()
         // iOS draws every entry before it shows the first one, so a tap stays quick only with a few of them.
-        let entries = Look.changes(data, after: .now).prefix(4).map { LakeEntry(date: $0, look: .make(data, at: $0)) }
+        let entries = Look.changes(data, after: .now).prefix(4).map { LakeEntry(data, at: $0) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 
@@ -33,7 +45,7 @@ struct LakeProvider: TimelineProvider {
 struct LakeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "lake", provider: LakeProvider()) { entry in
-            AnyFace(look: entry.look)
+            AnyFace(look: entry.look, startsCard: entry.startsCard)
         }
         .configurationDisplayName("Lake")
         .description("Your pet and today's water. Tap to drink.")

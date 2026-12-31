@@ -7,6 +7,7 @@ import WidgetKit
 // Measured on a simulated iPhone 16: a widget button that runs in the app needs about five seconds until the widget
 // changes, and taps can get stuck. One that runs in the widget needs about 0.3 seconds. But only the app may change the
 // live card. So widget buttons save the cup in the widget and then hand the card over to the app with RefreshCardIntent.
+// iOS doesn't let that one start a new card, so when there is none, the widget uses DrinkIntent for one cup.
 
 /// For the live card, the Dynamic Island, the Action button and Siri. Runs in the app, because it is a LiveActivityIntent.
 struct DrinkIntent: LiveActivityIntent {
@@ -17,7 +18,7 @@ struct DrinkIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         Store.change { $0.drink() }
-        await LiveLake.update()
+        await LiveLake.update(mayStart: true)
         WidgetCenter.shared.reloadAllTimelines()
         await HealthSync.update()
         return .result()
@@ -70,7 +71,7 @@ struct RefreshCardIntent: LiveActivityIntent {
     init() {}
 
     func perform() async throws -> some IntentResult {
-        await LiveLake.update()
+        await LiveLake.update(mayStart: false)
         await HealthSync.update()
         return .result()
     }
