@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 public struct Cup: Codable, Hashable, Identifiable {
     public var id = UUID()
@@ -48,56 +49,153 @@ public struct SipData: Codable {
     }
 }
 
-/// One small file that the app and the widget both read and write.
+/// Everything Sippet remembers, kept in one place that the app and the widget can both reach.
 public enum Store {
     public static let declaredGroup = "group.com.reset.sippet"
 
-    /// The folder the app and the widget share. Nil when the app was signed without app groups.
-    public static let sharedFolder: URL? = {
-        for group in groups() {
-            if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) { return url }
-        }
-        return nil
-    }()
+    enum Place {
+        /// The normal way: a folder that belongs to an app group both parts were signed with.
+        case folder(URL)
+        /// Signed without a common app group, but with a keychain group in common.
+        case keychain(String)
+        /// Nothing in common, so the app and the widget each keep their own count.
+        case alone
+    }
 
-    public static var isShared: Bool { sharedFolder != nil }
+    static let place: Place = findPlace()
 
-    private static var file: URL {
-        let folder = sharedFolder ?? URL.applicationSupportDirectory
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appendingPathComponent("sippet.json")
+    public static var isShared: Bool {
+        if case .alone = place { return false }
+        return true
     }
 
     public static func load() -> SipData {
-        guard let raw = try? Data(contentsOf: file) else { return SipData() }
-        return (try? JSONDecoder().decode(SipData.self, from: raw)) ?? SipData()
+        if let raw = read(), let data = try? JSONDecoder().decode(SipData.self, from: raw) { return data }
+        // The first start with a shared place: bring over what the app had kept for itself.
+        if isShared, !isWidget, let raw = try? Data(contentsOf: ownFile), let data = try? JSONDecoder().decode(SipData.self, from: raw) {
+            write(raw)
+            return data
+        }
+        return SipData()
     }
 
     @discardableResult
     public static func change(_ edit: (inout SipData) -> Void) -> SipData {
         var data = load()
         edit(&data)
-        if let raw = try? JSONEncoder().encode(data) { try? raw.write(to: file, options: .atomic) }
+        if let raw = try? JSONEncoder().encode(data) { write(raw) }
         return data
     }
 
-    /// Sideloading tools rename the app group when they sign the app, so the real name is read from the signature's profile.
-    private static func groups() -> [String] {
-        var found: [String] = []
-        if let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
-           let raw = try? Data(contentsOf: url),
-           let start = raw.range(of: Data("<?xml".utf8)),
-           let end = raw.range(of: Data("</plist>".utf8), in: start.lowerBound..<raw.endIndex),
-           let object = try? PropertyListSerialization.propertyList(from: raw.subdata(in: start.lowerBound..<end.upperBound), options: [], format: nil),
-           let profile = object as? [String: Any],
-           let rights = profile["Entitlements"] as? [String: Any],
-           let names = rights["com.apple.security.application-groups"] as? [String] {
-            found += names.sorted()
+    // MARK: Reading and writing
+
+    private static var ownFile: URL { URL.applicationSupportDirectory.appendingPathComponent("sippet.json") }
+
+    private static func read() -> Data? {
+        switch place {
+        case .folder(let folder): return try? Data(contentsOf: folder.appendingPathComponent("sippet.json"))
+        case .keychain(let group): return Keychain.read(group).data
+        case .alone: return try? Data(contentsOf: ownFile)
         }
-        if let names = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] { found += names.sorted() }
-        // xtool puts its prefix in the bundle ID and uses the same one in the group's name.
-        if let id = Bundle.main.bundleIdentifier { found.append("group." + id.replacingOccurrences(of: ".SippetWidget", with: "")) }
-        found.append(declaredGroup)
-        return found.filter { $0.contains("sippet") } + found.filter { !$0.contains("sippet") }
+    }
+
+    private static func write(_ raw: Data) {
+        switch place {
+        case .folder(let folder):
+            try? raw.write(to: folder.appendingPathComponent("sippet.json"), options: .atomic)
+        case .keychain(let group):
+            Keychain.write(raw, group)
+        case .alone:
+            try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+            try? raw.write(to: ownFile, options: .atomic)
+        }
+    }
+
+    // MARK: Finding the shared place
+
+    private static let isWidget = Bundle.main.bundleURL.pathExtension == "appex"
+
+    private static func findPlace() -> Place {
+        let here = Bundle.main.bundleURL
+        let app = isWidget ? here.deletingLastPathComponent().deletingLastPathComponent() : here
+        let plugIns = (try? FileManager.default.contentsOfDirectory(at: app.appendingPathComponent("PlugIns"), includingPropertiesForKeys: nil)) ?? []
+        let widget = isWidget ? here : plugIns.first { $0.pathExtension == "appex" }
+
+        let appRights = rights(app), widgetRights = widget.flatMap { rights($0) }
+        if let appRights, let widgetRights {
+            // Signing tools rename groups, so only a name that is in both signatures counts.
+            func common(_ key: String) -> [String] {
+                let names = appRights[key] as? [String] ?? [], others = widgetRights[key] as? [String] ?? []
+                return ours(names.filter(others.contains))
+            }
+            if let shared = firstOpen(common("com.apple.security.application-groups")) { return Place.folder(shared) }
+            for group in common("keychain-access-groups") where group != "com.apple.token" {
+                if Keychain.read(group).allowed { return .keychain(group) }
+            }
+            return .alone
+        }
+
+        // A signature couldn't be read, so go by what signing tools usually leave behind.
+        var names = profileGroups(here) + profileGroups(app)
+        if let more = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] { names += more }
+        if let shared = firstOpen(ours(names) + [declaredGroup]) { return Place.folder(shared) }
+        return .alone
+    }
+
+    private static func firstOpen(_ groups: [String]) -> URL? {
+        for group in groups {
+            if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) { return url }
+        }
+        return nil
+    }
+
+    /// The same order in the app and the widget, with the names that look like Sippet's own first.
+    private static func ours(_ names: [String]) -> [String] {
+        let sorted = names.sorted()
+        return sorted.filter { $0.contains("sippet") } + sorted.filter { !$0.contains("sippet") }
+    }
+
+    /// What an app or extension was really signed with, read from the signature at the end of its program file.
+    private static func rights(_ bundle: URL) -> [String: Any]? {
+        guard let info = NSDictionary(contentsOf: bundle.appendingPathComponent("Info.plist")),
+              let name = info["CFBundleExecutable"] as? String,
+              let code = try? Data(contentsOf: bundle.appendingPathComponent(name), options: .mappedIfSafe),
+              let mark = code.range(of: Data([0xFA, 0xDE, 0x71, 0x71]), options: .backwards),
+              mark.upperBound + 4 <= code.endIndex else { return nil }
+        let length = code[mark.upperBound..<mark.upperBound + 4].reduce(0) { $0 << 8 | Int($1) }
+        guard length > 8, mark.lowerBound + length <= code.endIndex else { return nil }
+        let list = code.subdata(in: mark.lowerBound + 8..<mark.lowerBound + length)
+        return (try? PropertyListSerialization.propertyList(from: list, options: [], format: nil)) as? [String: Any]
+    }
+
+    private static func profileGroups(_ bundle: URL) -> [String] {
+        guard let raw = try? Data(contentsOf: bundle.appendingPathComponent("embedded.mobileprovision")),
+              let start = raw.range(of: Data("<?xml".utf8)),
+              let end = raw.range(of: Data("</plist>".utf8), in: start.lowerBound..<raw.endIndex),
+              let object = try? PropertyListSerialization.propertyList(from: raw.subdata(in: start.lowerBound..<end.upperBound), options: [], format: nil),
+              let rights = (object as? [String: Any])?["Entitlements"] as? [String: Any] else { return [] }
+        return rights["com.apple.security.application-groups"] as? [String] ?? []
+    }
+}
+
+/// One keychain item that holds the same data as the file would.
+private enum Keychain {
+    private static func item(_ group: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "sippet", kSecAttrAccount as String: "data",
+         kSecAttrAccessGroup as String: group]
+    }
+
+    static func read(_ group: String) -> (allowed: Bool, data: Data?) {
+        var query = item(group), found: CFTypeRef?
+        query[kSecReturnData as String] = true
+        let status = SecItemCopyMatching(query as CFDictionary, &found)
+        return (status == errSecSuccess || status == errSecItemNotFound, found as? Data)
+    }
+
+    static func write(_ raw: Data, _ group: String) {
+        let value: [String: Any] = [kSecValueData as String: raw, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+        if SecItemUpdate(item(group) as CFDictionary, value as CFDictionary) == errSecItemNotFound {
+            SecItemAdd(item(group).merging(value) { $1 } as CFDictionary, nil)
+        }
     }
 }
