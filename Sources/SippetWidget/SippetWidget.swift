@@ -32,12 +32,11 @@ struct LakeProvider: TimelineProvider {
 struct LakeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "lake", provider: LakeProvider()) { entry in
-            WidgetFace(look: entry.look)
-                .containerBackground(for: .widget) { Color.black }
+            AnyFace(look: entry.look)
         }
         .configurationDisplayName("Lake")
-        .description("Your pet by the lake. Tap to drink.")
-        .supportedFamilies([.systemLarge])
+        .description("Your pet and today's water. Tap to drink.")
+        .supportedFamilies([.systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
 }

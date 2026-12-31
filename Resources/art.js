@@ -177,6 +177,25 @@ function frame(s, t, e, lvl) {
   if (s.fx === 'drink' && e < 6) { var y = 4 + e * 5; r(PX - 1, y - 2, 2, 2, '#8fd0ff'); rr(PX - 2, y, 5, 5, '#6fc0ff'); r(PX - 1, y + 1, 1, 2, WH); }
   return c;
 }
-return { widget: widget, hud: hud, frame: frame, mood: mood, _: { Cv: Cv, TH: TH, r: r, rr: rr, rr2: rr2, disc: disc, blit: blit, pet: pet, WGT: WGT, APP: APP, use: function (k) { c = k; ga = 1; atop = false; }, alpha: function (v) { ga = v; } } };
+// Lock Screen pictures. iOS shows only their brightness there, so they are plain white on nothing.
+function ring(s) {
+  c = new Cv(36, 36); ga = 1; atop = false;
+  var f = Math.min(1, s.ml / s.goal), low = mood(s).top === 0, x = 18, Y = 14, i, j;
+  for (j = 0; j < 36; j++) for (i = 0; i < 36; i++) { var a = i - 17.5, b = j - 17.5, d = Math.sqrt(a * a + b * b); if (d < 17.8 && d > 14.6) r(i, j, 1, 1, (Math.atan2(a, -b) / (2 * Math.PI) + 1) % 1 <= f ? WH : 'rgba(255,255,255,.28)'); }
+  [7, 9, 11, 13, 13, 13, 13, 13, 13, 11, 9].forEach(function (w, n) { r(x - (w >> 1), Y + n, w, 1, WH); }); r(x - 4, Y + 11, 3, 1, WH); r(x + 2, Y + 11, 3, 1, WH); r(x, Y - 3, 1, 3, WH);
+  if (f >= 1) { [-3, 3].forEach(function (q) { clr(x + q - 1, Y + 5, 1, 1); clr(x + q, Y + 4, 1, 1); clr(x + q + 1, Y + 5, 1, 1); }); r(x - 1, Y - 7, 3, 5, WH); r(x - 2, Y - 6, 5, 3, WH); clr(x, Y - 5, 1, 1); }
+  else { clr(x - 3, Y + 4, 1, 2); clr(x + 3, Y + 4, 1, 2); if (low) { r(x + 1, Y - 4, 2, 1, WH); r(x + 3, Y - 3, 2, 2, WH); } else { r(x + 1, Y - 5, 4, 2, WH); r(x + 1, Y - 3, 2, 1, WH); } }
+  clr(x - 1, Y + 7, 3, 1); if (low) { clr(x - 2, Y + 8, 1, 1); clr(x + 2, Y + 8, 1, 1); } else if (f >= 1) clr(x, Y + 8, 1, 1);
+  return c;
+}
+function cups(s) {
+  c = new Cv(80, 36); ga = 1; atop = false;
+  var n = Math.max(1, Math.ceil(s.goal / s.cup)), dim = 'rgba(255,255,255,.28)', f = Math.min(1, s.ml / s.goal), i, w;
+  T('/ ' + s.goal, T(s.ml, 9, 8, WH) + 3, 8, 'rgba(255,255,255,.7)');
+  if (n <= 12) { w = Math.floor((62 - (n - 1)) / n); for (i = 0; i < n; i++) r(9 + i * (w + 1), 21, w, 7, f >= 1 || (i + 1) * s.cup <= s.ml ? WH : dim); }
+  else { r(9, 21, 62, 7, dim); r(9, 21, Math.round(62 * f), 7, WH); }
+  return c;
+}
+return { widget: widget, hud: hud, ring: ring, cups: cups, frame: frame, mood: mood, _: { Cv: Cv, TH: TH, r: r, rr: rr, rr2: rr2, disc: disc, blit: blit, pet: pet, WGT: WGT, APP: APP, use: function (k) { c = k; ga = 1; atop = false; }, alpha: function (v) { ga = v; } } };
 })();
 if (typeof module !== 'undefined') module.exports = art;

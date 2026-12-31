@@ -5,11 +5,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency:
-  group: build
-  cancel-in-progress: true
 jobs:
   ipa:
+    concurrency:
+      group: ipa
+      cancel-in-progress: true
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
