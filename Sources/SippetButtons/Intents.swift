@@ -16,7 +16,8 @@ struct DrinkIntent: LiveActivityIntent {
     init() {}
 
     func perform() async throws -> some IntentResult {
-        Store.change { $0.drink() }
+        let ml = Look.make(Store.change { $0.drink() }, at: .now).ml
+        Probe.note("perform \(Self.self) ml=\(ml)")
         await LiveLake.update()
         WidgetCenter.shared.reloadAllTimelines()
         await HealthSync.update()
@@ -31,7 +32,8 @@ struct WidgetDrinkIntent: AppIntent {
     init() {}
 
     func perform() async throws -> some IntentResult & OpensIntent {
-        Store.change { $0.drink() }
+        let ml = Look.make(Store.change { $0.drink() }, at: .now).ml
+        Probe.note("perform \(Self.self) ml=\(ml)")
         WidgetCenter.shared.reloadAllTimelines()
         return .result(opensIntent: RefreshCardIntent())
     }
@@ -44,7 +46,8 @@ struct WidgetUndoIntent: AppIntent {
     init() {}
 
     func perform() async throws -> some IntentResult & OpensIntent {
-        Store.change { $0.undo() }
+        let ml = Look.make(Store.change { $0.undo() }, at: .now).ml
+        Probe.note("perform \(Self.self) ml=\(ml)")
         WidgetCenter.shared.reloadAllTimelines()
         return .result(opensIntent: RefreshCardIntent())
     }
@@ -72,6 +75,28 @@ struct RefreshCardIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         await LiveLake.update()
         await HealthSync.update()
+        return .result()
+    }
+}
+
+/// Experiment: starts the card directly, without going through the line of jobs.
+struct DirectChainIntent: AppIntent {
+    static let title: LocalizedStringResource = "Direct chain"
+    static let isDiscoverable = false
+    init() {}
+    func perform() async throws -> some IntentResult & OpensIntent {
+        let ml = Look.make(Store.change { $0.drink() }, at: .now).ml
+        Probe.note("perform \(Self.self) ml=\(ml)")
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result(opensIntent: DirectCardIntent())
+    }
+}
+struct DirectCardIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Direct card"
+    static let isDiscoverable = false
+    init() {}
+    func perform() async throws -> some IntentResult {
+        await LiveLake.refresh()
         return .result()
     }
 }

@@ -1,0 +1,42 @@
+name: Probe
+on:
+  push:
+    branches: [runner-check]
+permissions:
+  contents: write
+jobs:
+  probe:
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26]
+    runs-on: ${{ matrix.mac }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the Xcode project
+        run: |
+          curl -sSfLo /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  /tmp/xcodegen.zip" | shasum -a 256 -c
+          unzip -q /tmp/xcodegen.zip -d /tmp && /tmp/xcodegen/bin/xcodegen generate
+      - name: Probe
+        run: |
+          mkdir -p /tmp/shots
+          PHONE=$(xcrun simctl create shots "iPhone 16")
+          xcrun simctl bootstatus "$PHONE" -b > /dev/null
+          xcodebuild build-for-testing -project Sippet.xcodeproj -scheme Checks -destination "id=$PHONE" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO 2>&1 | grep -E "error:|SUCCEEDED|FAILED"
+          (xcrun simctl io "$PHONE" recordVideo --codec hevc --force /tmp/shots/v.mp4 2> /tmp/shots/video.txt & echo $! > /tmp/vpid)
+          date +%s.%N > /tmp/shots/t0.txt
+          xcodebuild test-without-building -project Sippet.xcodeproj -scheme Checks -destination "id=$PHONE" -derivedDataPath build 2>&1 | tee /tmp/shots/log.txt | grep -E "error:|Test Case|SUCCEEDED|FAILED" || true
+          pkill -INT -f "simctl io" || true; sleep 5
+          xcrun simctl spawn "$PHONE" log show --last 40m --style compact --predicate 'subsystem == "sippet"' > /tmp/shots/probe.txt || true
+          xcrun simctl spawn "$PHONE" log show --last 40m --style compact --predicate 'process == "chronod" AND eventMessage CONTAINS[c] "sippet"' | cut -c1-400 | gzip > /tmp/shots/chronod.txt.gz || true
+          ls -la /tmp/shots | head -30
+      - name: Keep the results
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd /tmp && zip -qr "probe-${{ github.run_number }}-${{ matrix.mac }}.zip" shots
+          gh release view probe -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || gh release create probe --prerelease --title "Test results" --notes "Timing tests. Not an app version." -R "$GITHUB_REPOSITORY" || true
+          gh release upload probe "probe-${{ github.run_number }}-${{ matrix.mac }}.zip" --clobber -R "$GITHUB_REPOSITORY"

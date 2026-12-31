@@ -11,10 +11,11 @@ enum LiveLake {
         await line.run { await refresh() }
     }
 
-    private static func refresh() async {
+    static func refresh() async {
         let data = Store.load()
         let now = Date.now
         let running = Activity<LakeActivity>.activities
+        Probe.note("card refresh, running \(running.map { "\($0.activityState)" }), enabled \(ActivityAuthorizationInfo().areActivitiesEnabled)")
         var look = Look.make(data, at: now)
         look.effect = ""
 
@@ -35,7 +36,12 @@ enum LiveLake {
             for activity in running where activity.id != young.id { await activity.end(nil, dismissalPolicy: .immediate) }
         } else if ActivityAuthorizationInfo().areActivitiesEnabled {
             for activity in running { await activity.end(nil, dismissalPolicy: .immediate) }
-            _ = try? Activity.request(attributes: LakeActivity(started: now), content: content, pushType: nil)
+            do {
+                _ = try Activity.request(attributes: LakeActivity(started: now), content: content, pushType: nil)
+                Probe.note("request OK")
+            } catch {
+                Probe.note("request FAILED \(error) \((error as NSError).domain) \((error as NSError).code)")
+            }
         }
     }
 

@@ -1,11 +1,16 @@
 import SippetKit
 import SwiftUI
+import WidgetKit
 
 @main
 struct SippetApp: App {
     init() {
         #if DEBUG
         if CommandLine.arguments.contains("-sample") { Samples.fill() }
+        if CommandLine.arguments.contains("-empty") { Store.change { $0 = SipData() } }
+        if let at = CommandLine.arguments.firstIndex(of: "-variant") { Probe.variant = CommandLine.arguments[at + 1] }
+        Probe.note("app start")
+        WidgetCenter.shared.reloadAllTimelines()
         #endif
     }
 

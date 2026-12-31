@@ -26,7 +26,11 @@ struct WidgetFace: View {
             Pixels(image: ArtEngine.picture(size.picture, look))
                 .accessibilityLabel("\(look.ml) of \(look.goal) milliliters today")
             GeometryReader { space in
-                button(WidgetDrinkIntent(), "Drink \(look.cup) milliliters", size.drink, space.size)
+                switch Probe.variant {
+                case "L": button(DrinkIntent(), "Drink \(look.cup) milliliters", size.drink, space.size)
+                case "M": button(DirectChainIntent(), "Drink \(look.cup) milliliters", size.drink, space.size)
+                default: button(WidgetDrinkIntent(), "Drink \(look.cup) milliliters", size.drink, space.size)
+                }
                 if let pet = size.pet { button(PetIntent(), "Pet the creature", pet, space.size) }
                 if let undo = size.undo { button(WidgetUndoIntent(), "Undo the last cup", undo, space.size) }
             }

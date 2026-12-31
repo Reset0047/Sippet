@@ -1,3 +1,4 @@
+import os
 import XCTest
 
 /// Adds the widgets to the Home Screen the way a person would, taps Drink and keeps pictures of what happens.
@@ -5,34 +6,33 @@ final class WidgetChecks: XCTestCase {
     private let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     private var folder: URL { URL(fileURLWithPath: "/tmp/shots") }
 
-    override func setUp() {
-        continueAfterFailure = true
+    override func setUp() { continueAfterFailure = true }
+    private func start(_ variant: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["-sample"]
+        app.launchArguments = ["-empty", "-variant", variant]
         app.launch()
-        sleep(5)
-        keep("app")
-        XCUIDevice.shared.press(.home)
         sleep(4)
-        keep("island")
+        XCUIDevice.shared.press(.home)
+        sleep(5)
     }
+    private func say(_ text: String) { log.notice("TEST \(text, privacy: .public)") }
+    private let log = Logger(subsystem: "sippet", category: "probe")
 
-    func testAllSizes() {
-        add(page: 0, "small", first: true)
-        tap("Drink", "small-1drink")
-        add(page: 1, "medium")
-        tap("Drink", "medium-1drink")
-        tap("Undo", "medium-2undo")
-        add(page: 2, "large")
-        tap("Drink", "large-1drink")
-        tap("Undo", "large-2undo")
-        tap("Pet", "large-3pet")
-        // A person doesn't wait between taps.
-        fast("Drink", 4, "large-4fast-drinks")
-        fast("Undo", 2, "large-5fast-undos")
-        XCUIApplication().terminate()
-        sleep(2)
-        fast("Drink", 1, "large-6app-closed")
+    func testCard() {
+        start("K")
+        add(page: 2, "large", first: true)
+        for variant in ["K", "M", "L"] {
+            say("=== variant \(variant)")
+            start(variant)
+            guard let drink = spot("Drink"), let undo = spot("Undo") else { stuck("no buttons \(variant)"); continue }
+            say("first cup"); drink.tap(); sleep(9); keep("\(variant)-1first")
+            say("second cup"); drink.tap(); sleep(9); keep("\(variant)-2second")
+            say("to the goal"); for _ in 0..<5 { drink.tap(); sleep(2) }; sleep(8); keep("\(variant)-3goal")
+            say("undo below the goal"); undo.tap(); sleep(9); keep("\(variant)-4undo")
+            say("app closed, all undone"); for _ in 0..<6 { undo.tap(); sleep(2) }
+            XCUIApplication().terminate(); sleep(3)
+            say("first cup with the app closed"); drink.tap(); sleep(10); keep("\(variant)-5closed")
+        }
     }
 
     private func fast(_ label: String, _ times: Int, _ name: String) {
