@@ -6,6 +6,7 @@ import WidgetKit
 /// Picks the picture for the place the widget was put in.
 struct AnyFace: View {
     let look: Look
+    let undone: Look
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
@@ -18,11 +19,11 @@ struct AnyFace: View {
             Label("\(String(look.ml)) / \(String(look.goal)) ml", systemImage: "drop.fill")
                 .containerBackground(for: .widget) { Color.clear }
         case .systemSmall:
-            WidgetFace(look: look, size: .small).containerBackground(for: .widget) { Color.black }
+            WidgetFace(look: look, undone: undone, size: .small).containerBackground(for: .widget) { Color.black }
         case .systemMedium:
-            WidgetFace(look: look, size: .medium).containerBackground(for: .widget) { Color.black }
+            WidgetFace(look: look, undone: undone, size: .medium).containerBackground(for: .widget) { Color.black }
         default:
-            WidgetFace(look: look, size: .large).containerBackground(for: .widget) { Color.black }
+            WidgetFace(look: look, undone: undone, size: .large).containerBackground(for: .widget) { Color.black }
         }
     }
 }

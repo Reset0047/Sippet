@@ -79,6 +79,13 @@ public struct Look: Codable, Hashable, Sendable {
         return look
     }
 
+    /// How things will look right after a pat.
+    public func afterPetting() -> Look {
+        var look = self
+        look.effect = "pet"
+        return look
+    }
+
     /// The same day drawn at this moment. Live cards keep the state they were last given, so the hour is refreshed here.
     public func rightNow(thirsty: Bool) -> Look {
         var look = self

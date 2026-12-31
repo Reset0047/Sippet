@@ -17,34 +17,44 @@ final class WidgetChecks: XCTestCase {
         keep("island")
     }
 
-    func testLarge() {
-        add(page: 2, "large")
-        drink("large")
-    }
-
-    func testMediumAndSmall() {
+    func testAllSizes() {
+        add(page: 0, "small", first: true)
+        tap("Drink", "small-1drink")
         add(page: 1, "medium")
-        drink("medium")
-        add(page: 0, "small")
-        drink("small")
+        tap("Drink", "medium-1drink")
+        tap("Undo", "medium-2undo")
+        tap("Pet", "medium-3pet")
+        add(page: 2, "large")
+        tap("Undo", "large-1undo")
+        tap("Drink", "large-2drink")
+        tap("Undo", "large-3undo")
+        tap("Pet", "large-4pet")
     }
 
-    private func drink(_ name: String) {
-        let button = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Drink'")).firstMatch
-        guard button.waitForExistence(timeout: 10) else { return stuck("\(name) has no Drink button") }
+    /// Taps the topmost button with this label, which belongs to the widget that was added last.
+    private func tap(_ label: String, _ name: String) {
+        let screen = home.frame
+        let all = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).allElementsBoundByIndex
+        let seen = all.map { ($0, $0.frame) }.filter { screen.contains($0.1) && $0.1.width > 20 && $0.1.minY > 50 }
+        guard let button = seen.min(by: { $0.1.minY < $1.1.minY }) else { return stuck("\(name) has no button") }
         keep("\(name)-0")
         let start = Date.now
-        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        for _ in 0..<14 {
+        home.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: button.1.midX, dy: button.1.midY)).tap()
+        for _ in 0..<12 {
             let picture = XCUIScreen.main.screenshot()
             save(picture, String(format: "%@-t%05.2f", name, Date.now.timeIntervalSince(start)))
             usleep(150_000)
         }
+        sleep(3)
+        keep("\(name)-z")
     }
 
-    private func add(page: Int, _ name: String) {
-        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76)).press(forDuration: 2.5)
+    private func add(page: Int, _ name: String, first: Bool = false) {
+        // An empty spot at first. Later the widget's own menu, because the page fills up.
+        home.coordinate(withNormalizedOffset: first ? CGVector(dx: 0.5, dy: 0.76) : CGVector(dx: 0.25, dy: 0.17)).press(forDuration: 1.6)
         sleep(2)
+        let menu = home.buttons["Edit Home Screen"]
+        if !first, menu.waitForExistence(timeout: 5) { menu.tap(); sleep(2) }
         let edit = home.buttons["Edit"]
         if edit.waitForExistence(timeout: 8) { edit.tap() }
         guard press(home.buttons["Add Widget"], "\(name): no Add Widget") else { return }
