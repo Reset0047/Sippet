@@ -43,11 +43,22 @@ final class Painter {
         return picture;
     }
 
-    /** Enlarged with sharp pixels and round corners. */
-    static Bitmap scaled(Bitmap small, int width, int height, float corner) {
+    /** Every pixel becomes a square of times x times pixels. */
+    static Bitmap enlarged(Bitmap small, int times) {
+        Bitmap large = Bitmap.createBitmap(small.getWidth() * times, small.getHeight() * times, Bitmap.Config.ARGB_8888);
+        new Canvas(large).drawBitmap(small, null, new Rect(0, 0, large.getWidth(), large.getHeight()), sharp());
+        return large;
+    }
+
+    /**
+     * Enlarged to any size, with round corners. Going straight to a size like 5.6 times would make some art pixels wider than others.
+     * So it first becomes a little too large in whole steps and is then shrunk smoothly.
+     */
+    static Bitmap scaled(Bitmap art, int width, int height, float corner) {
+        Bitmap small = enlarged(art, steps((float) width / art.getWidth()));
         Bitmap large = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(large);
-        Paint paint = sharp();
+        Paint paint = smooth();
         if (corner > 0) {
             canvas.drawRoundRect(0, 0, width, height, corner, corner, new Paint(Paint.ANTI_ALIAS_FLAG));
             paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
@@ -56,11 +67,18 @@ final class Painter {
         return large;
     }
 
-    /** A paint that keeps pixels square instead of blurring them. */
-    static Paint sharp() {
+    /** The next whole number of screen pixels per art pixel. */
+    static int steps(float scale) {
+        return Math.max(1, (int) Math.ceil(scale - .001f));
+    }
+
+    static Paint smooth() {
+        return new Paint(Paint.FILTER_BITMAP_FLAG);
+    }
+
+    private static Paint sharp() {
         Paint paint = new Paint();
         paint.setFilterBitmap(false);
-        paint.setAntiAlias(false);
         return paint;
     }
 }
