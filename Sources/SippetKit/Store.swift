@@ -16,6 +16,16 @@ public struct SipData: Codable {
     public var cupML = 300
     public var goalML = 2000
     public var lastPet: Date? = nil
+    /// Optional, so that files saved before Apple Health support still open.
+    public var health: Health? = nil
+
+    public struct Health: Codable {
+        public var on = false
+        /// Cups that Health already has.
+        public var saved: Set<UUID> = []
+
+        public init() {}
+    }
 
     public init() {}
 

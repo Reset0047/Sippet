@@ -14,6 +14,7 @@ struct DrinkIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         Store.change { $0.drink() }
+        await HealthSync.update()
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
@@ -27,6 +28,7 @@ struct UndoIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         Store.change { $0.undo() }
+        await HealthSync.update()
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

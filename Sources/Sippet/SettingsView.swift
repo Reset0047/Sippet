@@ -5,6 +5,8 @@ import WidgetKit
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var data = Store.load()
+    @State private var healthOn = Store.load().health?.on ?? false
+    @State private var healthNote = "Each cup is saved as water. Undoing a cup removes it from Health too."
 
     private var today: [Cup] { data.cups(on: .now).sorted { $0.at > $1.at } }
 
@@ -26,6 +28,11 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    Toggle("Save to Apple Health", isOn: Binding(get: { healthOn }, set: { setHealth($0) }))
+                } footer: {
+                    Text(healthNote)
+                }
+                Section {
                     LabeledContent("Linked to the widget", value: Store.isShared ? "Yes" : "No")
                 } footer: {
                     if !Store.isShared {
@@ -45,6 +52,28 @@ struct SettingsView: View {
                 saved.cups.removeAll { !known.contains($0.id) && opened >= $0.at }
             }
             WidgetCenter.shared.reloadAllTimelines()
+            Task { await HealthSync.update() }
+        }
+    }
+
+    private func setHealth(_ wanted: Bool) {
+        healthOn = wanted
+        guard wanted else {
+            Store.change { $0.health?.on = false }
+            return
+        }
+        Task {
+            guard await HealthSync.turnOn() else {
+                healthOn = false
+                healthNote = "Sippet didn't get permission. If you said no before, allow it in the Health app under your profile picture > Apps. If Apple's question never appeared, the tool that signed the app left out Health access."
+                return
+            }
+            Store.change { saved in
+                var health = saved.health ?? SipData.Health()
+                health.on = true
+                saved.health = health
+            }
+            await HealthSync.update()
         }
     }
 

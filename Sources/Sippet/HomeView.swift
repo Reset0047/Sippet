@@ -33,6 +33,7 @@ final class HomeModel: ObservableObject {
         taps += 1
         refresh()
         WidgetCenter.shared.reloadAllTimelines()
+        Task { await HealthSync.update() }
         Task {
             try? await Task.sleep(for: .seconds(3.2))
             refresh()
@@ -80,7 +81,7 @@ struct HomeView: View {
         .background(.black)
         .sensoryFeedback(.impact, trigger: model.taps)
         .onReceive(clock) { _ in model.refresh() }
-        .onChange(of: phase) { _, now in if now == .active { model.refresh() } }
+        .onChange(of: phase) { _, now in if now == .active { model.refresh(); Task { await HealthSync.update() } } }
         .sheet(isPresented: $showsSettings, onDismiss: { model.refresh() }) { SettingsView() }
     }
 

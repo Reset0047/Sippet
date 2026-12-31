@@ -51,5 +51,6 @@ Keep **app groups** turned on when you sideload, because the app and the widget 
 | `Sources/SippetKit` | Saved data and moods, used by both the app and the widget |
 | `Sources/SippetWidget` | The Home Screen widget and its buttons |
 | `Sources/Sippet` | The full-screen app and its settings |
+| `Sources/SippetKit/HealthSync.swift` | Saves cups to Apple Health, if turned on in Settings |
 | `Metadata` | The list of widget buttons that iOS needs. Run `Tools/button_list.py` after changing a button. |
 | `Tools` | The Windows setup and the scripts that rebuild the art |

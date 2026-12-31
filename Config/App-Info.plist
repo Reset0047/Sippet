@@ -4,6 +4,8 @@
 <dict>
     <key>CFBundleDisplayName</key>
     <string>Sippet</string>
+    <key>NSHealthUpdateUsageDescription</key>
+    <string>Sippet saves each cup you drink as water in Apple Health.</string>
     <key>UILaunchScreen</key>
     <dict/>
     <key>UISupportedInterfaceOrientations</key>
