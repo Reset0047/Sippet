@@ -16,7 +16,8 @@ struct LakeProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<LakeEntry>) -> Void) {
         let data = Store.load()
-        let entries = Look.changes(data, after: .now).map { LakeEntry(date: $0, look: .make(data, at: $0)) }
+        // iOS draws every entry before it shows the first one, so a tap stays quick only with a few of them.
+        let entries = Look.changes(data, after: .now).prefix(4).map { LakeEntry(date: $0, look: .make(data, at: $0)) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 
@@ -36,7 +37,7 @@ struct LakeWidget: Widget {
         }
         .configurationDisplayName("Lake")
         .description("Your pet and today's water. Tap to drink.")
-        .supportedFamilies([.systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
 }

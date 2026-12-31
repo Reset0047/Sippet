@@ -135,6 +135,9 @@ public enum Store {
     private static let isWidget = Bundle.main.bundleURL.pathExtension == "appex"
 
     private static func findPlace() -> Place {
+        #if targetEnvironment(simulator)
+        return firstOpen([declaredGroup]).map { Place.folder($0) } ?? .alone
+        #else
         let here = Bundle.main.bundleURL
         let app = isWidget ? here.deletingLastPathComponent().deletingLastPathComponent() : here
         let plugIns = (try? FileManager.default.contentsOfDirectory(at: app.appendingPathComponent("PlugIns"), includingPropertiesForKeys: nil)) ?? []
@@ -159,6 +162,7 @@ public enum Store {
         if let more = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] { names += more }
         if let shared = firstOpen(ours(names) + [declaredGroup]) { return Place.folder(shared) }
         return .alone
+        #endif
     }
 
     private static func firstOpen(_ groups: [String]) -> URL? {

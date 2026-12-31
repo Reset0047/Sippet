@@ -109,7 +109,7 @@ function mini(x, Y, f, today, dry) {
     else { r(x, Y - 3, 1, 3, '#4fb865'); r(x + 1, Y - 5, 4, 2, '#8be070'); r(x + 1, Y - 3, 2, 1, '#4fb865'); } }
 }
 function tone(s) { var f = s.ml / s.goal; return f < .25 ? ['#ff5a5f', '#ffa39c', '#c9344a'] : f < .7 ? ['#ffbf3f', '#ffe597', '#dd8a22'] : ['#58d67f', '#b8f7bd', '#2fa463']; }
-function health(x, y, w, ml, goal, cup, ol) {
+function health(x, y, w, ml, goal, cup, ol, bare) {
   var f = ml / goal, n = Math.max(1, Math.ceil(goal / cup)), full = n * cup, K = tone({ ml: ml, goal: goal }), i;
   rr2(x + 7, y + 1, w - 7, 15, ol); rr2(x + 8, y + 2, w - 9, 13, '#f4f8ff'); rr(x + 10, y + 4, w - 13, 9, '#1a2148');
   var bx = x + 19, bw = w - 23, q = f >= 1 ? bw : Math.round(Math.min(1, ml / full) * bw);
@@ -118,8 +118,10 @@ function health(x, y, w, ml, goal, cup, ol) {
   var dr = [[1, 0], [1, 0], [3, 1], [5, 2], [5, 2], [7, 3], [9, 4], [11, 5], [11, 5], [13, 6], [13, 6], [13, 6], [11, 5], [9, 4], [5, 2]], dx = x + 8;
   dr.forEach(function (d, j) { r(dx - d[1] - 2, y + j - 1, d[0] + 4, 3, ol); }); r(dx - 1, y - 2, 3, 1, ol);
   dr.forEach(function (d, j) { r(dx - d[1], y + j, d[0], 1, j > 10 ? '#3f82e6' : '#59a8f7'); }); r(dx - 4, y + 8, 2, 3, '#d4f0ff'); r(dx - 3, y + 6, 1, 2, '#d4f0ff');
-  T(ml + ' / ' + goal + ' ml', x + 20, y + 20, WH);
+  if (!bare) T(ml + ' / ' + goal + ' ml', x + 20, y + 20, WH);
 }
+// Text with a dark outline, for places without a plain background
+function edge(t, x, y, k) { [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) { T(t, x + d[0], y + d[1], k); }); T(t, x, y, WH); }
 function streak(right, y, n) { var x = right - TW(n) - 10, k = '#ff9a5c'; r(x + 3, y, 1, 1, k); r(x + 2, y + 1, 2, 2, k); r(x + 1, y + 3, 5, 1, k); r(x, y + 4, 7, 4, k); r(x + 1, y + 8, 5, 1, k); r(x + 2, y + 5, 3, 3, '#ffe08a'); T(n, x + 10, y + 1, WH); }
 function bubble(x, y, max, s, ol) { var w = TW(s) + 10; x = Math.min(x, max - w); ga = .28; rr2(x - 1, y - 1, w + 2, 17, ol); ga = 1; rr2(x, y, w, 14, WH); r(x + 5, y + 14, 4, 1, WH); r(x + 4, y + 15, 3, 1, WH); r(x + 3, y + 16, 2, 1, WH); T(s, x + 5, y + 3, ol); }
 function undoIcon(x, y) { r(x, y + 2, 7, 1, WH); r(x + 1, y + 1, 1, 3, WH); r(x + 2, y, 1, 5, WH); r(x + 7, y + 3, 1, 1, WH); r(x + 8, y + 4, 1, 2, WH); r(x + 7, y + 6, 1, 1, WH); r(x + 3, y + 7, 4, 1, WH); }
@@ -156,10 +158,29 @@ function widget(s) {
   button(9, 153, 128, 16, 'Drink ' + s.cup + ' ml'); rr2(141, 153, 20, 16, p.fl); undoIcon(146, 157);
   return c;
 }
+// The medium widget: the pet on the left, everything else on the right
+function medium(s) {
+  c = new Cv(169, 79); ga = 1; atop = false; var p = TH[s.th], m = mood(s), n = s.ml + ' / ' + s.goal + ' ml';
+  r(17, 71, 42, 4, 'rgba(8,16,40,.30)'); blit(pet({ th: s.th, top: m.top, face: m.face, up: m.up, f: s.ml / s.goal, t: 14 }), 38 - PX, (m.top === 3 ? 45 : 43) - PY - (s.fx === 'pet' ? 3 : 0));
+  if (s.fx === 'pet') { heart(6, 14); heart(63, 10); }
+  edge(m.msg, 80, 8, p.ol); edge(s.streak, 161 - TW(s.streak), 8, p.ol); streak(161, 7, s.streak);
+  health(73, 21, 89, s.ml, s.goal, s.cup, p.ol, true); edge(n, 92, 41, p.ol);
+  button(80, 55, 58, 16, 'Drink'); rr2(141, 55, 20, 16, p.fl); undoIcon(146, 59);
+  return c;
+}
+// The small widget: the pet behind its health bar. All of it is one button.
+function small(s) {
+  c = new Cv(79, 79); ga = 1; atop = false; var p = TH[s.th], m = mood(s), n = Math.round(s.ml / s.cup) + '/' + Math.max(1, Math.ceil(s.goal / s.cup));
+  blit(pet({ th: s.th, top: m.top, face: m.face, up: m.up, f: s.ml / s.goal, t: 14 }), 39 - PX, (m.top === 3 ? 46 : m.top === 2 ? 42 : 40) - PY);
+  edge(n, 6, 6, p.ol); edge(s.streak, 73 - TW(s.streak), 6, p.ol); streak(73, 5, s.streak);
+  clr(0, 74, 79, 5); health(3, 58, 71, s.ml, s.goal, s.cup, p.ol, true);
+  return c;
+}
 // The app's screen without scenery and without the pet, which is drawn on its own so that it can move
-function hud(s) {
-  c = new Cv(APP.w, APP.h); ga = 1; atop = false; var p = TH[s.th], m = mood(s);
-  shadow(APP.cx, APP.feet - 1); health(10, 40, 138, s.ml, s.goal, s.cup, p.ol); streak(184, 44, s.streak);
+// up: how many rows a shorter iPhone hides at the top
+function hud(s, up) {
+  c = new Cv(APP.w, APP.h); ga = 1; atop = false; var p = TH[s.th], m = mood(s), top = up > 20 ? up + 18 : 40;
+  shadow(APP.cx, APP.feet - 1); health(10, top, 138, s.ml, s.goal, s.cup, p.ol); streak(184, top + 4, s.streak);
   bubble(122, 268, 190, m.msg, p.ol); week(20, 26, 352, s.week, p.fl);
   button(10, 383, 126, 20, 'Drink ' + s.cup + ' ml'); rr2(140, 383, 22, 20, p.fl); undoIcon(146, 389); rr2(166, 383, 22, 20, p.fl); gearIcon(172, 388, p.fl);
   return c;
@@ -199,10 +220,10 @@ function cups(s) {
 }
 // Live card on the Lock Screen, without its scenery
 function card(s) {
-  c = new Cv(186, 80); ga = 1; atop = false; var p = TH[s.th], m = mood(s), edge = function (t, x, y) { [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) { T(t, x + d[0], y + d[1], p.ol); }); T(t, x, y, WH); };
-  r(25, 71, 42, 4, 'rgba(8,16,40,.30)'); blit(pet({ th: s.th, top: m.top, face: m.face, up: m.up, f: s.ml / s.goal, t: 14 }), -14, -30);
-  edge(m.msg, 92, 9); edge(s.streak, 177 - TW(s.streak), 9); streak(177, 8, s.streak);
-  edge(s.ml + ' / ' + s.goal + ' ml', 104, 43); health(84, 23, 94, s.ml, s.goal, s.cup, p.ol); button(90, 56, 88, 17, 'Drink ' + s.cup + ' ml');
+  c = new Cv(186, 80); ga = 1; atop = false; var p = TH[s.th], m = mood(s);
+  r(25, 71, 42, 4, 'rgba(8,16,40,.30)'); blit(pet({ th: s.th, top: m.top, face: m.face, up: m.up, f: s.ml / s.goal, t: 14 }), -14, m.top === 3 ? -28 : -30);
+  edge(m.msg, 92, 9, p.ol); edge(s.streak, 177 - TW(s.streak), 9, p.ol); streak(177, 8, s.streak);
+  edge(s.ml + ' / ' + s.goal + ' ml', 104, 43, p.ol); health(84, 23, 94, s.ml, s.goal, s.cup, p.ol); button(90, 56, 88, 17, 'Drink ' + s.cup + ' ml');
   return c;
 }
 // The lower part of the opened Dynamic Island: the pet looks up over the bottom edge
@@ -220,6 +241,6 @@ function face(s) { c = new Cv(17, 20); ga = 1; atop = false; mini(8, 7, Math.min
 function count(s) { var t = Math.round(s.ml / s.cup) + '/' + Math.max(1, Math.ceil(s.goal / s.cup)); c = new Cv(TW(t), 8); ga = 1; atop = false; T(t, 0, 0, mood(s).top === 0 ? '#ff7a7e' : tone(s)[0]); return c; }
 function name(s) { c = new Cv(TW('Sprout'), 9); ga = 1; atop = false; T('Sprout', 0, 1, '#8fa3d4'); return c; }
 function flame(s) { c = new Cv(10 + TW(s.streak), 9); ga = 1; atop = false; streak(c.w, 0, s.streak); return c; }
-return { card: card, island: island, face: face, count: count, name: name, flame: flame, widget: widget, hud: hud, ring: ring, cups: cups, frame: frame, mood: mood, _: { Cv: Cv, TH: TH, r: r, rr: rr, rr2: rr2, disc: disc, blit: blit, pet: pet, WGT: WGT, APP: APP, use: function (k) { c = k; ga = 1; atop = false; }, alpha: function (v) { ga = v; } } };
+return { card: card, island: island, face: face, count: count, name: name, flame: flame, widget: widget, medium: medium, small: small, hud: hud, ring: ring, cups: cups, frame: frame, mood: mood, _: { Cv: Cv, TH: TH, r: r, rr: rr, rr2: rr2, disc: disc, blit: blit, pet: pet, WGT: WGT, APP: APP, use: function (k) { c = k; ga = 1; atop = false; }, alpha: function (v) { ga = v; } } };
 })();
 if (typeof module !== 'undefined') module.exports = art;

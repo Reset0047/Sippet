@@ -56,8 +56,7 @@ private struct LiveCard: View {
 
     var body: some View {
         ZStack {
-            Pixels(image: ArtEngine.scenery("card", look.theme))
-            Pixels(image: ArtEngine.shared.draw("card", [look.js]))
+            Pixels(image: ArtEngine.picture("card", look))
             DrinkArea(look: look, box: CGRect(x: 86, y: 52, width: 96, height: 26), grid: CGSize(width: 186, height: 80))
         }
         .aspectRatio(186.0 / 80.0, contentMode: .fit)

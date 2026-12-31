@@ -41,7 +41,10 @@ function scene(k, o) {
 const small = { W: 169, H: 177, HY: 91, BY: 108, FY: 125, cs: 1, cw: 1, x0: 8, ox: 30, steps: 15, crop: 13, stars: 60, orb: 1 };
 const tall = { W: 197, H: 426, HY: 262, BY: 323, FY: 346, cs: 1.9, cw: 1.25, x0: -3, ox: 48, steps: 34, crop: 0, stars: 190, orb: 3, big: true };
 const mid = { W: 186, H: 196, HY: 104, BY: 121, FY: 142, cs: .35, cw: 1, x0: 0, ox: 11, steps: 15, crop: 0, stars: 70, orb: .75 };
+const wide = { ...mid, W: 169, cs: .35, ox: 11 };
+const tiny = { W: 79, H: 177, HY: 91, BY: 108, FY: 125, cs: .3, cw: 1, x0: 92, ox: -60, steps: 15, crop: 13, stars: 26, orb: .9 };
 const crop = (s, y, h) => ({ w: s.w, h, px: s.px.slice(y * s.w * 4, (y + h) * s.w * 4) });
 const out = process.argv[2]; fs.mkdirSync(out, { recursive: true });
 for (const k of Object.keys(TH)) for (const [n, o] of [['widget', small], ['app', tall]]) { const s = scene(k, o); fs.writeFileSync(path.join(out, `${n}_${k}_${s.w}x${s.h}.rgba`), Buffer.from(s.px)); }
 for (const k of Object.keys(TH)) { const s = crop(scene(k, mid), 57, 80); fs.writeFileSync(path.join(out, `card_${k}_${s.w}x${s.h}.rgba`), Buffer.from(s.px)); }
+for (const k of Object.keys(TH)) for (const [n, s] of [['medium', crop(scene(k, wide), 58, 79)], ['small', crop(scene(k, tiny), 52, 79)]]) fs.writeFileSync(path.join(out, `${n}_${k}_${s.w}x${s.h}.rgba`), Buffer.from(s.px));

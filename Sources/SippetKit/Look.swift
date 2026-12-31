@@ -68,6 +68,17 @@ public struct Look: Codable, Hashable, Sendable {
                     minutesSinceCup: since, effect: effect, streak: streak, week: week)
     }
 
+    /// How things will look right after one more cup.
+    public func afterDrink() -> Look {
+        var look = self
+        look.ml += cup
+        look.minutesSinceCup = 0
+        look.effect = "drink"
+        if !look.week.isEmpty { look.week[look.week.count - 1].fill = Double(look.ml) / Double(goal) }
+        if ml < goal, look.ml >= goal { look.streak += 1 }
+        return look
+    }
+
     /// The same day drawn at this moment. Live cards keep the state they were last given, so the hour is refreshed here.
     public func rightNow(thirsty: Bool) -> Look {
         var look = self

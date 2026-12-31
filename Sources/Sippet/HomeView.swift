@@ -5,7 +5,6 @@ import WidgetKit
 @MainActor
 final class HomeModel: ObservableObject {
     @Published private(set) var look = Look.make(Store.load(), at: .now)
-    @Published private(set) var panel: CGImage?
     @Published private(set) var taps = 0
 
     private let start = Date.now
@@ -19,7 +18,6 @@ final class HomeModel: ObservableObject {
 
     func refresh() {
         look = Look.make(Store.load(), at: .now)
-        panel = ArtEngine.shared.draw("hud", [look.js])
     }
 
     func drink() { act { $0.drink() } }
@@ -63,9 +61,11 @@ struct HomeView: View {
     var body: some View {
         GeometryReader { screen in
             let unit = max(screen.size.width / 196.5, screen.size.height / 426)
+            // Older iPhones with a Home button are shorter, so they lose some sky at the top and the health bar moves down.
+            let hidden = max(0, 426 - screen.size.height / unit)
             ZStack(alignment: .topLeading) {
                 Pixels(image: ArtEngine.scenery("app", model.look.theme))
-                Pixels(image: model.panel)
+                Pixels(image: ArtEngine.shared.draw("hud", [model.look.js, Int(hidden)]))
                 TimelineView(.periodic(from: .now, by: 0.09)) { moment in
                     Pixels(image: model.petFrame(at: moment.date))
                 }
@@ -79,6 +79,7 @@ struct HomeView: View {
                 area("Settings", CGRect(x: 165, y: 379, width: 26, height: 28), unit) { showsSettings = true }
             }
             .frame(width: 197 * unit, height: 426 * unit, alignment: .topLeading)
+            .offset(y: -hidden * unit)
         }
         .ignoresSafeArea()
         .background(.black)

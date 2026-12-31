@@ -37,6 +37,20 @@ public final class ArtEngine {
                        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 
+    /// A finished picture: the scenery of a place with everything else on top of it.
+    public static func picture(_ place: String, _ look: Look) -> CGImage? {
+        guard let front = shared.draw(place, [look.js]) else { return nil }
+        guard let back = scenery(place, look.theme),
+              let canvas = CGContext(data: nil, width: front.width, height: front.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                     space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return front }
+        let all = CGRect(x: 0, y: 0, width: front.width, height: front.height)
+        canvas.interpolationQuality = .none
+        canvas.draw(back, in: all)
+        canvas.draw(front, in: all)
+        return canvas.makeImage()
+    }
+
     public static func scenery(_ place: String, _ theme: String) -> CGImage? {
         UIImage(named: "\(place)_\(theme)")?.cgImage
     }
