@@ -6,8 +6,9 @@ on:
 permissions:
   contents: write
 jobs:
+  # Intel Macs, because GitHub often has no Apple silicon ones free. The Xcode is the same.
   ipa:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen generate
@@ -31,7 +32,7 @@ jobs:
         run: gh release create "build-${{ github.run_number }}" Sippet.ipa --target "$GITHUB_SHA" --title "Sippet build ${{ github.run_number }}" --notes "Download Sippet.ipa and sideload it."
   pictures:
     needs: ipa
-    runs-on: macos-26
+    runs-on: macos-26-intel
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
