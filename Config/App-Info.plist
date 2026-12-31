@@ -6,6 +6,8 @@
     <string>Sippet</string>
     <key>NSHealthUpdateUsageDescription</key>
     <string>Sippet saves each cup you drink as water in Apple Health.</string>
+    <key>NSSupportsLiveActivities</key>
+    <true/>
     <key>UILaunchScreen</key>
     <dict/>
     <key>UISupportedInterfaceOrientations</key>

@@ -2,34 +2,35 @@ import AppIntents
 import SippetKit
 import WidgetKit
 
-// The widget's buttons. iOS only runs them if the widget carries Metadata.appintents, which lists them by name.
-// Xcode writes that list itself. xtool can't yet, so the copy in Metadata/ is used, and Tools/button_list.py rebuilds it.
-// Run that script again after adding, renaming or retitling a button here.
+// The buttons of the widgets, the live card and the Dynamic Island. Both the app and the widget contain this folder.
+// Drink and Undo are LiveActivityIntents, so iOS runs them in the app, where the live card can be changed.
 
-struct DrinkIntent: AppIntent {
+struct DrinkIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Log a cup"
-    static let isDiscoverable = false
+    static let description = IntentDescription("Adds one cup of water to today.")
 
     init() {}
 
     func perform() async throws -> some IntentResult {
         Store.change { $0.drink() }
-        await HealthSync.update()
         WidgetCenter.shared.reloadAllTimelines()
+        await LiveLake.update(mayStart: true)
+        await HealthSync.update()
         return .result()
     }
 }
 
-struct UndoIntent: AppIntent {
+struct UndoIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Undo the last cup"
-    static let isDiscoverable = false
+    static let description = IntentDescription("Takes back today's newest cup.")
 
     init() {}
 
     func perform() async throws -> some IntentResult {
         Store.change { $0.undo() }
-        await HealthSync.update()
         WidgetCenter.shared.reloadAllTimelines()
+        await LiveLake.update(mayStart: false)
+        await HealthSync.update()
         return .result()
     }
 }

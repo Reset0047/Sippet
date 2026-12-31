@@ -7,9 +7,6 @@ permissions:
   contents: write
 jobs:
   ipa:
-    concurrency:
-      group: ipa
-      cancel-in-progress: true
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -28,8 +25,6 @@ jobs:
           codesign --force --sign - --entitlements Config/App.entitlements Payload/Sippet.app
           codesign --display --entitlements - Payload/Sippet.app
           zip -qry Sippet.ipa Payload
-          # Apple's own button list, to compare with the one in Metadata/
-          cat Payload/Sippet.app/PlugIns/SippetWidget.appex/Metadata.appintents/extract.actionsdata
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,6 +47,9 @@ jobs:
           xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/Sippet.app
           xcrun simctl launch "$PHONE" com.reset.sippet -sample && sleep 8
           xcrun simctl io "$PHONE" screenshot app.png
+          # Leave the app, so that the Dynamic Island shows
+          xcrun simctl launch "$PHONE" com.apple.Preferences && sleep 6
+          xcrun simctl io "$PHONE" screenshot island.png
           xcrun simctl spawn "$PHONE" log show --last 2m --style compact --predicate 'process == "Sippet"' | grep -iE "fault|error|crash" | head -20 || true
       - name: Add them to the release
         env:

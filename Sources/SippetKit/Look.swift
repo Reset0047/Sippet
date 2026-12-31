@@ -1,8 +1,8 @@
 import Foundation
 
 /// Everything the art code needs to know to draw one moment.
-public struct Look: Hashable {
-    public struct Day: Hashable {
+public struct Look: Codable, Hashable, Sendable {
+    public struct Day: Codable, Hashable, Sendable {
         public var fill: Double
         public var letter: String
 
@@ -66,6 +66,15 @@ public struct Look: Hashable {
         let hour = calendar.component(.hour, from: now)
         return Look(theme: theme(hour), ml: totals[today] ?? 0, goal: goal, cup: data.cupML, hour: hour,
                     minutesSinceCup: since, effect: effect, streak: streak, week: week)
+    }
+
+    /// The same day drawn at this moment. Live cards keep the state they were last given, so the hour is refreshed here.
+    public func rightNow(thirsty: Bool) -> Look {
+        var look = self
+        look.hour = Calendar.current.component(.hour, from: .now)
+        look.theme = Look.theme(look.hour)
+        if thirsty { look.minutesSinceCup = max(120, minutesSinceCup) }
+        return look
     }
 
     public static func theme(_ hour: Int) -> String {

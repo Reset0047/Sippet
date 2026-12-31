@@ -16,6 +16,8 @@ public struct SipData: Codable {
     public var cupML = 300
     public var goalML = 2000
     public var lastPet: Date? = nil
+    /// Whether the live card and Dynamic Island are wanted. Nothing saved means yes.
+    public var liveCard: Bool? = nil
     /// Optional, so that files saved before Apple Health support still open.
     public var health: Health? = nil
 

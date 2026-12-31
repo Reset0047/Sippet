@@ -5,6 +5,7 @@ import WidgetKit
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var data = Store.load()
+    @State private var liveOn = Store.load().liveCard ?? true
     @State private var healthOn = Store.load().health?.on ?? false
     @State private var healthNote = "Each cup is saved as water. Undoing a cup removes it from Health too."
 
@@ -28,6 +29,11 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    Toggle("Live card and Dynamic Island", isOn: $liveOn)
+                } footer: {
+                    Text("Appears with your first cup of the day and leaves when you reach your goal.")
+                }
+                Section {
                     Toggle("Save to Apple Health", isOn: Binding(get: { healthOn }, set: { setHealth($0) }))
                 } footer: {
                     Text(healthNote)
@@ -49,10 +55,14 @@ struct SettingsView: View {
                 let known = Set(data.cups.map(\.id))
                 saved.cupML = data.cupML
                 saved.goalML = data.goalML
+                saved.liveCard = liveOn
                 saved.cups.removeAll { !known.contains($0.id) && opened >= $0.at }
             }
             WidgetCenter.shared.reloadAllTimelines()
-            Task { await HealthSync.update() }
+            Task {
+                await LiveLake.update(mayStart: true)
+                await HealthSync.update()
+            }
         }
     }
 

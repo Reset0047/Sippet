@@ -1,4 +1,4 @@
-# The Xcode project for the GitHub build. xtool doesn't use this file.
+# Describes the app. XcodeGen turns this into an Xcode project during the GitHub build.
 name: Sippet
 options:
   deploymentTarget:
@@ -18,9 +18,11 @@ targets:
     platform: iOS
     sources:
       - path: Sources/Sippet
+      - path: Sources/SippetButtons
       - path: Config/Assets.xcassets
       - path: Resources
         buildPhase: resources
+        excludes: ["Scenes/widget_*.png", "Scenes/card_*.png"]
     dependencies:
       - target: SippetWidget
       - package: SippetPackage
@@ -37,6 +39,7 @@ targets:
     platform: iOS
     sources:
       - path: Sources/SippetWidget
+      - path: Sources/SippetButtons
       - path: Resources
         buildPhase: resources
         excludes: ["Scenes/app_*.png"]

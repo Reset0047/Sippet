@@ -45,5 +45,6 @@ struct LakeWidget: Widget {
 struct SippetWidgets: WidgetBundle {
     var body: some Widget {
         LakeWidget()
+        LakeLive()
     }
 }

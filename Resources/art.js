@@ -97,8 +97,8 @@ function pet(q) {
 function heart(x, y) { var k = '#ff7f9c'; r(x + 1, y, 2, 1, k); r(x + 4, y, 2, 1, k); r(x, y + 1, 7, 2, k); r(x + 1, y + 3, 5, 1, k); r(x + 2, y + 4, 3, 1, k); r(x + 3, y + 5, 1, 1, k); }
 // ---------- small parts ----------
 // One day of the week as a tiny pet. f: share of the goal, today: softer rules while the day is still going
-function mini(x, Y, f, today) {
-  var g = f >= 1, lw = f < (today ? .25 : .5), L = 11 - Math.round(Math.min(1, f) * 11);
+function mini(x, Y, f, today, dry) {
+  var g = f >= 1, lw = dry || f < (today ? .25 : .5), L = 11 - Math.round(Math.min(1, f) * 11);
   r(x - 4, Y + 11, 3, 1, '#cfe6f7'); r(x + 2, Y + 11, 3, 1, '#cfe6f7');
   [7, 9, 11, 13, 13, 13, 13, 13, 13, 11, 9].forEach(function (w, j) { var h = w >> 1; r(x - h, Y + j, w, 1, j < L ? '#aebfe2' : j === L && !g ? '#c2f0ff' : j > 7 ? '#3f82e6' : '#59a8f7'); r(x - h, Y + j, 1, 1, '#e2effb'); if (j < L) r(x + h, Y + j, 1, 1, '#e2effb'); });
   r(x - 3, Y, 7, 1, '#e2effb'); r(x - 4, Y + 2, 1, 2, WH);
@@ -108,8 +108,9 @@ function mini(x, Y, f, today) {
     if (lw) { r(x - 2, Y + 8, 1, 1, N); r(x + 2, Y + 8, 1, 1, N); r(x, Y - 3, 1, 3, '#a59a4c'); r(x + 1, Y - 4, 2, 1, '#a59a4c'); r(x + 3, Y - 3, 2, 2, '#c9c067'); }
     else { r(x, Y - 3, 1, 3, '#4fb865'); r(x + 1, Y - 5, 4, 2, '#8be070'); r(x + 1, Y - 3, 2, 1, '#4fb865'); } }
 }
+function tone(s) { var f = s.ml / s.goal; return f < .25 ? ['#ff5a5f', '#ffa39c', '#c9344a'] : f < .7 ? ['#ffbf3f', '#ffe597', '#dd8a22'] : ['#58d67f', '#b8f7bd', '#2fa463']; }
 function health(x, y, w, ml, goal, cup, ol) {
-  var f = ml / goal, n = Math.max(1, Math.ceil(goal / cup)), full = n * cup, K = f < .25 ? ['#ff5a5f', '#ffa39c', '#c9344a'] : f < .7 ? ['#ffbf3f', '#ffe597', '#dd8a22'] : ['#58d67f', '#b8f7bd', '#2fa463'], i;
+  var f = ml / goal, n = Math.max(1, Math.ceil(goal / cup)), full = n * cup, K = tone({ ml: ml, goal: goal }), i;
   rr2(x + 7, y + 1, w - 7, 15, ol); rr2(x + 8, y + 2, w - 9, 13, '#f4f8ff'); rr(x + 10, y + 4, w - 13, 9, '#1a2148');
   var bx = x + 19, bw = w - 23, q = f >= 1 ? bw : Math.round(Math.min(1, ml / full) * bw);
   if (q > 0) { r(bx, y + 5, q, 7, K[0]); r(bx, y + 5, q, 2, K[1]); r(bx, y + 10, q, 2, K[2]); }
@@ -196,6 +197,29 @@ function cups(s) {
   else { r(9, 21, 62, 7, dim); r(9, 21, Math.round(62 * f), 7, WH); }
   return c;
 }
-return { widget: widget, hud: hud, ring: ring, cups: cups, frame: frame, mood: mood, _: { Cv: Cv, TH: TH, r: r, rr: rr, rr2: rr2, disc: disc, blit: blit, pet: pet, WGT: WGT, APP: APP, use: function (k) { c = k; ga = 1; atop = false; }, alpha: function (v) { ga = v; } } };
+// Live card on the Lock Screen, without its scenery
+function card(s) {
+  c = new Cv(186, 80); ga = 1; atop = false; var p = TH[s.th], m = mood(s), edge = function (t, x, y) { [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) { T(t, x + d[0], y + d[1], p.ol); }); T(t, x, y, WH); };
+  r(25, 71, 42, 4, 'rgba(8,16,40,.30)'); blit(pet({ th: s.th, top: m.top, face: m.face, up: m.up, f: s.ml / s.goal, t: 14 }), -14, -30);
+  edge(m.msg, 92, 9); edge(s.streak, 177 - TW(s.streak), 9); streak(177, 8, s.streak);
+  edge(s.ml + ' / ' + s.goal + ' ml', 104, 43); health(84, 23, 94, s.ml, s.goal, s.cup, p.ol); button(90, 56, 88, 17, 'Drink ' + s.cup + ' ml');
+  return c;
+}
+// The lower part of the opened Dynamic Island: the pet looks up over the bottom edge
+function island(s) {
+  c = new Cv(186, 56); ga = 1; atop = false; var m = mood(s), K = tone(s), n = Math.max(1, Math.ceil(s.goal / s.cup)), q, i;
+  blit(pet({ th: 'day', top: m.top, face: m.face, up: m.up, f: s.ml / s.goal, t: 14 }), 43 - PX, (m.top === 3 ? 46 : 39) - PY);
+  T(m.msg, 88, 1, WH); T(s.ml, 172 - TW(s.ml), 1, 'rgba(255,255,255,.6)');
+  rr2(88, 12, 84, 11, '#f4f8ff'); r(90, 14, 80, 7, '#1a2148'); q = s.ml >= s.goal ? 80 : Math.round(Math.min(1, s.ml / (n * s.cup)) * 80);
+  if (q > 0) { r(90, 14, q, 7, K[0]); r(90, 14, q, 2, K[1]); r(90, 19, q, 2, K[2]); }
+  if (n <= 12) for (i = 1; i < n; i++) r(89 + Math.round(i * 80 / n), 14, 1, 7, '#1a2148');
+  button(88, 28, 84, 17, 'Drink ' + s.cup + ' ml'); return c;
+}
+// Small pieces for the closed Dynamic Island
+function face(s) { c = new Cv(17, 20); ga = 1; atop = false; mini(8, 7, Math.min(1, s.ml / s.goal), true, mood(s).top === 0); return c; }
+function count(s) { var t = Math.round(s.ml / s.cup) + '/' + Math.max(1, Math.ceil(s.goal / s.cup)); c = new Cv(TW(t), 8); ga = 1; atop = false; T(t, 0, 0, mood(s).top === 0 ? '#ff7a7e' : tone(s)[0]); return c; }
+function name(s) { c = new Cv(TW('Sprout'), 9); ga = 1; atop = false; T('Sprout', 0, 1, '#8fa3d4'); return c; }
+function flame(s) { c = new Cv(10 + TW(s.streak), 9); ga = 1; atop = false; streak(c.w, 0, s.streak); return c; }
+return { card: card, island: island, face: face, count: count, name: name, flame: flame, widget: widget, hud: hud, ring: ring, cups: cups, frame: frame, mood: mood, _: { Cv: Cv, TH: TH, r: r, rr: rr, rr2: rr2, disc: disc, blit: blit, pet: pet, WGT: WGT, APP: APP, use: function (k) { c = k; ga = 1; atop = false; }, alpha: function (v) { ga = v; } } };
 })();
 if (typeof module !== 'undefined') module.exports = art;
