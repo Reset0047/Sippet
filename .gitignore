@@ -6,3 +6,7 @@ Payload/
 *.xcodeproj
 .DS_Store
 __pycache__/
+.gradle/
+*.apk
+*.jks
+local.properties

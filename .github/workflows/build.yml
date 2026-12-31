@@ -1,13 +1,15 @@
+# Every push to main makes one release with both apps. A push to the android branch only builds the Android app.
 name: Build the app
 on:
   push:
-    branches: [main]
+    branches: [main, android]
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   # Intel Macs, because GitHub often has no Apple silicon ones free. The Xcode is the same.
   ipa:
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +32,60 @@ jobs:
           codesign --force --sign - --entitlements Config/App.entitlements Payload/Sippet.app
           codesign --display --entitlements - Payload/Sippet.app
           zip -qry Sippet.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iPhone
+          path: Sippet.ipa
+          if-no-files-found: error
+
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Compare the drawings with the iPhone's
+        run: Android/tools/check_art.sh
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.4.1
+      # The same key every time, or Android refuses to update the app. GitHub forgets it after a week without builds.
+      - uses: actions/cache@v4
+        with:
+          path: ~/sippet-key
+          key: sippet-signing-key
+      - name: Compile
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          SIGNING_PASSWORD: sideload
+        run: |
+          export SIGNING_KEY="$HOME/sippet-key/sippet.jks"
+          if [ ! -f "$SIGNING_KEY" ]; then
+            mkdir -p "$HOME/sippet-key"
+            keytool -genkeypair -keystore "$SIGNING_KEY" -storepass "$SIGNING_PASSWORD" -alias sippet -keyalg RSA -keysize 3072 -validity 20000 -dname "CN=Sippet"
+          fi
+          cd Android && gradle --no-daemon lintRelease assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../Sippet.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android
+          path: Sippet.apk
+          if-no-files-found: error
+
+  # One release with both files. If one of them can't be built, the other one still comes out.
+  release:
+    needs: [ipa, apk]
+    if: github.ref == 'refs/heads/main' && !cancelled() && (needs.ipa.result == 'success' || needs.apk.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-${{ github.run_number }}" Sippet.ipa --target "$GITHUB_SHA" --title "Sippet build ${{ github.run_number }}" --notes "Download Sippet.ipa and sideload it."
+        run: |
+          gh release create "build-${{ github.run_number }}" Sippet.* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Sippet build ${{ github.run_number }}" --notes "Sippet.ipa is for iPhone: sideload it. Sippet.apk is for Android: open it on the phone."
