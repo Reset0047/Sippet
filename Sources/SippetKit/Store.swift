@@ -71,8 +71,8 @@ public enum Store {
 
     public static func load() -> SipData {
         if let raw = read(), let data = try? JSONDecoder().decode(SipData.self, from: raw) { return data }
-        // The first start with a shared place: bring over what the app had kept for itself.
-        if isShared, !isWidget, let raw = try? Data(contentsOf: ownFile), let data = try? JSONDecoder().decode(SipData.self, from: raw) {
+        // Nothing there yet. If an earlier version kept its data elsewhere, bring that over.
+        if !isWidget, let (raw, data) = earlier() {
             write(raw)
             return data
         }
@@ -83,6 +83,8 @@ public enum Store {
     public static func change(_ edit: (inout SipData) -> Void) -> SipData {
         var data = load()
         edit(&data)
+        // Only the app starts the shared file, because only the app can bring over earlier data.
+        if isWidget, isShared, read() == nil { return data }
         if let raw = try? JSONEncoder().encode(data) { write(raw) }
         return data
     }
@@ -90,6 +92,23 @@ public enum Store {
     // MARK: Reading and writing
 
     private static var ownFile: URL { URL.applicationSupportDirectory.appendingPathComponent("sippet.json") }
+
+    /// The fullest file in any folder that this app was ever able to use.
+    private static func earlier() -> (Data, SipData)? {
+        let app = Bundle.main.bundleURL
+        let signed = rights(app)?["com.apple.security.application-groups"] as? [String] ?? []
+        var files = [ownFile]
+        for group in Set(signed + profileGroups(app) + [declaredGroup]) {
+            guard let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { continue }
+            files.append(folder.appendingPathComponent("sippet.json"))
+        }
+        var best: (Data, SipData)? = nil
+        for file in files {
+            guard let raw = try? Data(contentsOf: file), let data = try? JSONDecoder().decode(SipData.self, from: raw) else { continue }
+            if best == nil || data.cups.count > best!.1.cups.count { best = (raw, data) }
+        }
+        return best
+    }
 
     private static func read() -> Data? {
         switch place {
