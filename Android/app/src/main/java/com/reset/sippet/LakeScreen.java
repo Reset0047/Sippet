@@ -13,6 +13,7 @@ final class LakeScreen extends PictureScreen {
     private static final long STEP = 90;
 
     private final Bitmap pet = Bitmap.createBitmap(Art.PW, Art.PH, Bitmap.Config.ARGB_8888);
+    private Bitmap largePet;
     private final long start = SystemClock.uptimeMillis();
     private final Button drink;
     /** The health bar with the amount, and the flame. They move down on phones with a tall status bar. */
@@ -98,7 +99,9 @@ final class LakeScreen extends PictureScreen {
         Painter.fill(pet, Art.frame(look, frame, since, level));
 
         drawBoard(canvas, board);
-        draw(canvas, Painter.enlarged(pet, steps()), 38, 230, Art.PW, Art.PH);
+        if (largePet == null || largePet.getWidth() != Art.PW * steps()) largePet = Bitmap.createBitmap(Art.PW * steps(), Art.PH * steps(), Bitmap.Config.ARGB_8888);
+        Painter.enlarge(pet, largePet);
+        draw(canvas, largePet, 38, 230, Art.PW, Art.PH);
         postInvalidateDelayed(STEP);
     }
 }

@@ -85,7 +85,8 @@ struct HomeView: View {
             Group {
                 Pixels(image: ArtEngine.scenery("app", model.look.theme))
                 Pixels(image: ArtEngine.shared.draw("hud", [model.look.js, hidden]))
-                TimelineView(.periodic(from: .now, by: 0.09)) { moment in
+                // The pet only moves while it can be seen.
+                TimelineView(.animation(minimumInterval: 0.09, paused: phase != .active || showsSettings || showsMonth)) { moment in
                     Pixels(image: model.petFrame(at: moment.date))
                 }
                 .frame(width: 120 * unit, height: 110 * unit)

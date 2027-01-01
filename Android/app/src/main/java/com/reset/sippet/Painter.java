@@ -46,8 +46,14 @@ final class Painter {
     /** Every pixel becomes a square of times x times pixels. */
     static Bitmap enlarged(Bitmap small, int times) {
         Bitmap large = Bitmap.createBitmap(small.getWidth() * times, small.getHeight() * times, Bitmap.Config.ARGB_8888);
-        new Canvas(large).drawBitmap(small, null, new Rect(0, 0, large.getWidth(), large.getHeight()), sharp());
+        enlarge(small, large);
         return large;
+    }
+
+    /** The same into a picture that is already there, for something that is drawn many times a second. */
+    static void enlarge(Bitmap small, Bitmap large) {
+        large.eraseColor(0);
+        new Canvas(large).drawBitmap(small, null, new Rect(0, 0, large.getWidth(), large.getHeight()), sharp());
     }
 
     /**
