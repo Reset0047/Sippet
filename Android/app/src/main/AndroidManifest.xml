@@ -29,6 +29,14 @@
             android:label="@string/settings"
             android:parentActivityName=".MainActivity" />
 
+        <activity
+            android:name=".MonthActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="false"
+            android:label="@string/month"
+            android:parentActivityName=".MainActivity"
+            android:screenOrientation="portrait" />
+
         <receiver
             android:name=".Taps"
             android:exported="false">

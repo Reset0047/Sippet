@@ -59,6 +59,8 @@ final class Store {
             }
             data.cupMl = all.optInt("cupMl", data.cupMl);
             data.goalMl = all.optInt("goalMl", data.goalMl);
+            JSONArray goals = all.optJSONArray("oldGoals");
+            for (int i = 0; goals != null && i < goals.length(); i++) data.oldGoals.add(new SipData.OldGoal(goals.getJSONObject(i).getLong("until"), goals.getJSONObject(i).getInt("ml")));
             data.lastPet = all.optLong("lastPet");
             data.live = all.optBoolean("live", true);
             data.swiped = all.optString("swiped");
@@ -76,7 +78,9 @@ final class Store {
         try {
             JSONArray cups = new JSONArray();
             for (SipData.Cup cup : data.cups) cups.put(new JSONObject().put("id", cup.id).put("at", cup.at).put("ml", cup.ml));
-            JSONObject all = new JSONObject().put("cups", cups).put("cupMl", data.cupMl).put("goalMl", data.goalMl)
+            JSONArray goals = new JSONArray();
+            for (SipData.OldGoal old : data.oldGoals) goals.put(new JSONObject().put("until", old.until).put("ml", old.ml));
+            JSONObject all = new JSONObject().put("cups", cups).put("oldGoals", goals).put("cupMl", data.cupMl).put("goalMl", data.goalMl)
                     .put("lastPet", data.lastPet).put("live", data.live).put("swiped", data.swiped);
             out = safe.startWrite();
             out.write(all.toString().getBytes(StandardCharsets.UTF_8));

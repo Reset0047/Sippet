@@ -91,6 +91,8 @@ final class LiveCard {
     /** The pet alone, cut out as a square. */
     private static Bitmap portrait(Look look) {
         Bitmap pet = Painter.bitmap(Art.frame(look, 14, 99, look.level()));
-        return Painter.scaled(Bitmap.createBitmap(pet, 21, 27, 78, 78), 312, 312, 0);
+        // The baby is smaller, so the cut-out is too.
+        Bitmap cut = look.form.equals("drip") ? Bitmap.createBitmap(pet, 33, 50, 54, 54) : Bitmap.createBitmap(pet, 21, 27, 78, 78);
+        return Painter.scaled(cut, 312, 312, 0);
     }
 }

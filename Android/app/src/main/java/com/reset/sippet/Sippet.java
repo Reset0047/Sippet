@@ -16,7 +16,11 @@ final class Sippet {
     private Sippet() {}
 
     static void drink(Context context) {
-        Store.change(context, data -> data.drink(System.currentTimeMillis()));
+        drink(context, Store.load(context).cupMl);
+    }
+
+    static void drink(Context context, int ml) {
+        Store.change(context, data -> data.drink(System.currentTimeMillis(), ml));
         refresh(context, false);
     }
 
@@ -48,9 +52,10 @@ final class Sippet {
         // "Yum!" ends after three seconds, which is too soon for an alarm. The alarm stays as a backup in case the app is stopped.
         if (effectEnd != null) MAIN.removeCallbacks(effectEnd);
         effectEnd = null;
-        if (!data.look(now).effect.isEmpty()) {
+        String effect = data.look(now).effect;
+        if (!effect.isEmpty()) {
             effectEnd = () -> refresh(app, false);
-            MAIN.postDelayed(effectEnd, SipData.EFFECT + 100);
+            MAIN.postDelayed(effectEnd, (effect.equals("grow") ? SipData.GROWING : SipData.EFFECT) + 100);
         }
 
         // Not exact and without waking the phone: nobody looks at a widget while the screen is off.

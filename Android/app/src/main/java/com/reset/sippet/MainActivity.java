@@ -11,6 +11,7 @@ import android.view.Window;
 import android.view.WindowManager;
 
 public final class MainActivity extends Activity {
+    private final Runnable redraw = () -> this.screen.refresh();
     private LakeScreen screen;
 
     @Override
@@ -38,13 +39,14 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        Sippet.screen = screen::refresh;
+        Sippet.screen = redraw;
         Sippet.refresh(this, true);
     }
 
     @Override
     protected void onStop() {
-        Sippet.screen = null;
+        // The next screen may already have put itself there.
+        if (Sippet.screen == redraw) Sippet.screen = null;
         super.onStop();
     }
 

@@ -14,7 +14,21 @@
     <string name="settings">Settings</string>
     <string name="channel">Today\'s water</string>
 
+    <string name="own_amount">Enter your own amount</string>
+    <string name="ask_drink">How much did you drink? (ml)</string>
+    <string name="ask_cup">Size of one cup (ml)</string>
+    <string name="ask_goal">Daily goal (ml)</string>
+    <string name="range">From %1$s to %2$s</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="month">Your month</string>
+    <string name="month_before">Month before</string>
+    <string name="month_after">Month after</string>
+    <string name="back">Back</string>
+
     <string name="amounts">Amounts</string>
+    <string name="amounts_note">Tap an amount to type your own.</string>
     <string name="cup">Cup: %1$s ml</string>
     <string name="goal">Daily goal: %1$s ml</string>
     <string name="less">Less</string>

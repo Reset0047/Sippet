@@ -9,8 +9,10 @@ public final class Look {
     public int hour = 14;
     /** Minutes since the last cup of today, or -1 if there was none. */
     public int since = -1;
-    /** "", "drink" or "pet" */
+    /** "", "drink", "pet" or "grow" */
     public String effect = "";
+    /** How far the pet has grown: drip, sprout, lotus, sunny, moony or splash. While the effect is "grow": and what it was before. */
+    public String form = "sprout", from = "";
     public int streak;
     /** The last seven days, today last: the share of the goal and the first letter of the day. */
     public double[] week = new double[0];

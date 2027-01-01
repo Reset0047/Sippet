@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Insets;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
@@ -59,8 +60,11 @@ public final class SettingsActivity extends Activity {
         page.addView(title);
 
         header(R.string.amounts);
-        cup = amount(step -> Store.change(this, data -> data.cupMl = between(50, data.cupMl + step * 50, 1000)));
-        goal = amount(step -> Store.change(this, data -> data.goalMl = between(500, data.goalMl + step * 100, 6000)));
+        cup = amount(step -> setCup(Store.load(this).cupMl + step * 50));
+        cup.setOnClickListener(view -> Ask.amount(this, R.string.ask_cup, Store.load(this).cupMl, LEAST_CUP, MOST_CUP, this::setCup));
+        goal = amount(step -> setGoal(Store.load(this).goalMl + step * 100));
+        goal.setOnClickListener(view -> Ask.amount(this, R.string.ask_goal, Store.load(this).goalMl, LEAST_GOAL, MOST_GOAL, this::setGoal));
+        note(R.string.amounts_note);
 
         header(R.string.cups_today);
         today = new LinearLayout(this);
@@ -106,6 +110,18 @@ public final class SettingsActivity extends Activity {
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
         changed(true);
+    }
+
+    private static final int LEAST_CUP = 10, MOST_CUP = 2000, LEAST_GOAL = 250, MOST_GOAL = 10000;
+
+    private void setCup(int ml) {
+        Store.change(this, data -> data.cupMl = between(LEAST_CUP, ml, MOST_CUP));
+        changed(false);
+    }
+
+    private void setGoal(int ml) {
+        Store.change(this, data -> data.setGoal(System.currentTimeMillis(), between(LEAST_GOAL, ml, MOST_GOAL)));
+        changed(false);
     }
 
     private boolean allowed() {
@@ -203,16 +219,16 @@ public final class SettingsActivity extends Activity {
         return button;
     }
 
-    /** A line with an amount and buttons for less and more. */
+    /** A line with an amount, which can be tapped to type another one, and buttons for less and more. */
     private TextView amount(IntConsumer change) {
         LinearLayout row = row();
         TextView label = text("", 17);
+        label.setMinHeight(dp(48));
+        label.setGravity(Gravity.CENTER_VERTICAL);
+        label.setPaintFlags(label.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         for (int step : new int[] {-1, 1}) {
-            Button button = button(step < 0 ? "−" : "+", view -> {
-                change.accept(step);
-                changed(false);
-            });
+            Button button = button(step < 0 ? "−" : "+", view -> change.accept(step));
             button.setTextSize(22);
             button.setContentDescription(getString(step < 0 ? R.string.less : R.string.more));
             row.addView(button);
