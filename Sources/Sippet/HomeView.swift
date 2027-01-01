@@ -27,9 +27,11 @@ final class HomeModel: ObservableObject {
         guard look.level != before else { return }
         levelBefore = before
         lastTap = .now
+        settle()
     }
 
-    func drink() { act { $0.drink() } }
+    /// ml: the amount, if it isn't a normal cup
+    func drink(_ ml: Int? = nil) { act { $0.drink(ml) } }
     func undo() { act { $0.undo() } }
     func pet() { act { $0.lastPet = .now } }
 
@@ -44,8 +46,14 @@ final class HomeModel: ObservableObject {
             await LiveLake.update(mayStart: true)
             await HealthSync.update()
         }
+        settle()
+    }
+
+    /// Ends "Yum!", "Hehe!" and "I grew!"
+    private func settle() {
+        let wait = look.effect == "grow" ? Look.growing + 0.2 : 3.2
         Task {
-            try? await Task.sleep(for: .seconds(3.2))
+            try? await Task.sleep(for: .seconds(wait))
             refresh()
         }
     }
@@ -60,57 +68,63 @@ final class HomeModel: ObservableObject {
     }
 }
 
-/// The whole screen is one 197 x 426 picture, where one art pixel is two points on an iPhone 16.
+/// The lake with the pet moving in it.
 struct HomeView: View {
     @StateObject private var model = HomeModel()
     @Environment(\.scenePhase) private var phase
     @State private var showsSettings = false
+    @State private var showsMonth = false
+    @State private var asksAmount = false
+    @State private var amount = ""
     private let clock = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        GeometryReader { screen in
-            let unit = max(screen.size.width / 196.5, screen.size.height / 426)
-            // Older iPhones with a Home button are shorter, so they lose some sky at the top and the health bar moves down.
-            let hidden = max(0, 426 - screen.size.height / unit)
-            ZStack(alignment: .topLeading) {
+        PictureScreen { unit, hidden in
+            // The row of the health bar, as in art.js
+            let bar = CGFloat(hidden > 20 ? hidden + 18 : 40)
+            Group {
                 Pixels(image: ArtEngine.scenery("app", model.look.theme))
-                Pixels(image: ArtEngine.shared.draw("hud", [model.look.js, Int(hidden)]))
+                Pixels(image: ArtEngine.shared.draw("hud", [model.look.js, hidden]))
                 TimelineView(.periodic(from: .now, by: 0.09)) { moment in
                     Pixels(image: model.petFrame(at: moment.date))
                 }
                 .frame(width: 120 * unit, height: 110 * unit)
                 .offset(x: 38 * unit, y: 230 * unit)
                 .accessibilityHidden(true)
-
-                area("Pet the creature", CGRect(x: 60, y: 256, width: 76, height: 80), unit) { model.pet() }
-                area("Drink \(model.look.cup) milliliters", CGRect(x: 8, y: 379, width: 130, height: 28), unit) { model.drink() }
-                area("Undo the last cup", CGRect(x: 139, y: 379, width: 25, height: 28), unit) { model.undo() }
-                area("Settings", CGRect(x: 165, y: 379, width: 26, height: 28), unit) { showsSettings = true }
             }
-            .frame(width: 197 * unit, height: 426 * unit, alignment: .topLeading)
-            .offset(y: -hidden * unit)
+            PictureButton("Pet the creature", CGRect(x: 60, y: 256, width: 76, height: 80), unit) { model.pet() }
+            PictureButton("Enter your own amount", CGRect(x: 4, y: bar - 4, width: 146, height: 40), unit) {
+                amount = ""
+                asksAmount = true
+            }
+            PictureButton("Your month", CGRect(x: 152, y: bar - 4, width: 45, height: 40), unit) { showsMonth = true }
+            PictureButton("Your month", CGRect(x: 6, y: 341, width: 185, height: 36), unit) { showsMonth = true }
+            PictureButton("Drink \(model.look.cup) milliliters", CGRect(x: 8, y: 379, width: 130, height: 28), unit) { model.drink() }
+            PictureButton("Undo the last cup", CGRect(x: 139, y: 379, width: 25, height: 28), unit) { model.undo() }
+            PictureButton("Settings", CGRect(x: 165, y: 379, width: 26, height: 28), unit) { showsSettings = true }
         }
-        .ignoresSafeArea()
-        .background(.black)
         .sensoryFeedback(.impact, trigger: model.taps)
         .onReceive(clock) { _ in model.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: Store.changed).receive(on: DispatchQueue.main)) { _ in model.follow() }
-        .onChange(of: phase) { _, now in 
+        .onChange(of: phase) { _, now in
             guard now == .active else { return }
             model.refresh()
             Task {
                 await LiveLake.update(mayStart: true)
                 await HealthSync.update()
             }
-         }
+        }
+        .alert("How much did you drink?", isPresented: $asksAmount) {
+            TextField("300", text: $amount).keyboardType(.numberPad)
+            Button("Cancel", role: .cancel) {}
+            Button("Add") {
+                let ml = typedNumber(amount)
+                if (1...3000).contains(ml) { model.drink(ml) }
+            }
+        } message: {
+            Text("In milliliters, up to 3000")
+        }
         .sheet(isPresented: $showsSettings, onDismiss: { model.refresh() }) { SettingsView() }
-    }
-
-    private func area(_ label: String, _ box: CGRect, _ unit: CGFloat, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Color.clear.contentShape(Rectangle()) }
-            .buttonStyle(.plain)
-            .accessibilityLabel(label)
-            .frame(width: box.width * unit, height: box.height * unit)
-            .offset(x: box.minX * unit, y: box.minY * unit)
+        .fullScreenCover(isPresented: $showsMonth) { MonthView() }
     }
 }

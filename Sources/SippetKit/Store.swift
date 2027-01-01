@@ -17,6 +17,8 @@ public struct SipData: Codable {
     public var cupML = 300
     public var goalML = 2000
     public var lastPet: Date? = nil
+    /// Oldest first. See setGoal.
+    public var oldGoals: [OldGoal]? = nil
     /// Whether the live card and Dynamic Island are wanted. Nothing saved means yes.
     public var liveCard: Bool? = nil
     /// What the app last knew about the live card.
@@ -61,8 +63,9 @@ public struct SipData: Codable {
         cups.filter { Calendar.current.isDate($0.at, inSameDayAs: day) }
     }
 
-    public mutating func drink(at now: Date = .now) {
-        cups.append(Cup(at: now, ml: cupML))
+    /// ml: the amount, if it isn't a normal cup
+    public mutating func drink(_ ml: Int? = nil, at now: Date = .now) {
+        cups.append(Cup(at: now, ml: ml ?? cupML))
     }
 
     /// Takes back the newest cup of today. Earlier days are never touched.

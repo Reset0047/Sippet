@@ -23,6 +23,12 @@ public struct Look: Codable, Hashable, Sendable {
     public var week: [Day]
     /// When the counted day began. Optional, so that live cards from earlier versions still open.
     public var day: Date? = nil
+    /// How far the pet has grown, as in FORMS in art.js. While the effect is "grow": and what it was before.
+    public var form: String? = nil
+    public var from: String? = nil
+
+    /// Sunday first
+    static let letters = ["S", "M", "T", "W", "T", "F", "S"]
 
     public init(theme: String, ml: Int, goal: Int, cup: Int, hour: Int, minutesSinceCup: Int, effect: String, streak: Int, week: [Day]) {
         self.theme = theme
@@ -42,35 +48,43 @@ public struct Look: Codable, Hashable, Sendable {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         let goal = max(1, data.goalML)
-        var totals: [Date: Int] = [:]
-        for cup in data.cups where cup.at <= now { totals[calendar.startOfDay(for: cup.at), default: 0] += cup.ml }
+        let byDay = data.byDay(until: now)
+        let totals = byDay.mapValues { $0.reduce(0) { $0 + $1.ml } }
+        let reached = data.goalDays(totals)
 
         func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today) ?? today }
 
-        let letters = ["S", "M", "T", "W", "T", "F", "S"]
         let week = (-6...0).map { offset -> Day in
             let date = day(offset)
             let weekday = calendar.component(.weekday, from: date)
-            return Day(fill: Double(totals[date] ?? 0) / Double(goal), letter: letters[(weekday - 1) % 7])
+            return Day(fill: Double(totals[date] ?? 0) / Double(data.goal(on: date)), letter: letters[(weekday - 1) % 7])
         }
 
-        var streak = 0
-        var back = (totals[today] ?? 0) >= goal ? 0 : -1
-        while (totals[day(back)] ?? 0) >= goal { streak += 1; back -= 1 }
-
-        let lastToday = data.cups(on: now).map(\.at).filter { $0 <= now }.max()
+        let newest = byDay[today]?.max { $0.at < $1.at }
+        let lastToday = newest?.at
         let since = lastToday.map { Int(now.timeIntervalSince($0) / 60) } ?? -1
 
-        var effect = ""
+        let form = data.forms(reached, byDay).last, ml = totals[today] ?? 0
+        var effect = "", from: String? = nil
         if let last = lastToday, now.timeIntervalSince(last) < 3 { effect = "drink" }
+        if let newest, now.timeIntervalSince(newest.at) < growing, ml >= goal, ml - newest.ml < goal {
+            // This cup reached the goal. Was the pet different without it?
+            from = data.forms(Array(reached.dropLast()), byDay).last
+            if from != form { effect = "grow" }
+        }
         if let pet = data.lastPet, (0..<3).contains(now.timeIntervalSince(pet)), pet > (lastToday ?? .distantPast) { effect = "pet" }
 
         let hour = calendar.component(.hour, from: now)
-        var look = Look(theme: theme(hour), ml: totals[today] ?? 0, goal: goal, cup: data.cupML, hour: hour,
-                        minutesSinceCup: since, effect: effect, streak: streak, week: week)
+        var look = Look(theme: theme(hour), ml: ml, goal: goal, cup: data.cupML, hour: hour,
+                        minutesSinceCup: since, effect: effect, streak: data.streak(totals, today), week: week)
         look.day = today
+        look.form = form
+        look.from = from
         return look
     }
+
+    /// How long "I grew!" stays, in seconds
+    public static let growing = 10.0
 
     /// How things will look right after one more cup.
     public func afterDrink() -> Look {
@@ -120,7 +134,7 @@ public struct Look: Codable, Hashable, Sendable {
             }
         }
         if let last = data.lastCup {
-            dates.insert(last.addingTimeInterval(3.1))
+            dates.insert(last.addingTimeInterval(make(data, at: now).effect == "grow" ? growing + 0.1 : 3.1))
             dates.insert(last.addingTimeInterval(120 * 60 + 1))
         }
         if let pet = data.lastPet { dates.insert(pet.addingTimeInterval(3.1)) }
@@ -130,6 +144,6 @@ public struct Look: Codable, Hashable, Sendable {
 
     public var js: [String: Any] {
         ["th": theme, "ml": ml, "goal": goal, "cup": cup, "hour": hour, "since": minutesSinceCup, "fx": effect,
-         "streak": streak, "week": week.map { ["f": $0.fill, "l": $0.letter] as [String: Any] }]
+         "form": form ?? "sprout", "from": from ?? "sprout", "streak": streak, "week": week.map { ["f": $0.fill, "l": $0.letter] as [String: Any] }]
     }
 }

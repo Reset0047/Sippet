@@ -15,9 +15,13 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Amounts") {
-                    Stepper("Cup: \(data.cupML) ml", value: $data.cupML, in: 50...1000, step: 50)
-                    Stepper("Daily goal: \(data.goalML) ml", value: $data.goalML, in: 500...6000, step: 100)
+                Section {
+                    AmountRow(title: "Cup", value: $data.cupML, range: 10...2000, step: 50)
+                    AmountRow(title: "Daily goal", value: $data.goalML, range: 250...10000, step: 100)
+                } header: {
+                    Text("Amounts")
+                } footer: {
+                    Text("Tap an amount to type your own.")
                 }
                 Section("Today") {
                     if today.isEmpty { Text("No cups yet").foregroundStyle(.secondary) }
@@ -68,7 +72,7 @@ struct SettingsView: View {
         Store.change { saved in
             let known = Set(data.cups.map(\.id))
             saved.cupML = data.cupML
-            saved.goalML = data.goalML
+            saved.setGoal(data.goalML)
             saved.liveCard = liveOn
             saved.cups.removeAll { !known.contains($0.id) && opened >= $0.at }
         }

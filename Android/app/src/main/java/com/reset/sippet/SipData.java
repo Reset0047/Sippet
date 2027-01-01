@@ -87,9 +87,19 @@ public final class SipData {
     }
 
     /** All days with water until now, oldest first */
-    private TreeMap<LocalDate, Integer> totals(long now) {
+    private TreeMap<LocalDate, List<Cup>> byDay(long now) {
+        TreeMap<LocalDate, List<Cup>> days = new TreeMap<>();
+        for (Cup cup : cups) if (cup.at <= now) days.computeIfAbsent(day(cup.at), none -> new ArrayList<>()).add(cup);
+        return days;
+    }
+
+    private static TreeMap<LocalDate, Integer> totals(Map<LocalDate, List<Cup>> days) {
         TreeMap<LocalDate, Integer> totals = new TreeMap<>();
-        for (Cup cup : cups) if (cup.at <= now) totals.merge(day(cup.at), cup.ml, Integer::sum);
+        for (Map.Entry<LocalDate, List<Cup>> one : days.entrySet()) {
+            int sum = 0;
+            for (Cup cup : one.getValue()) sum += cup.ml;
+            totals.put(one.getKey(), sum);
+        }
         return totals;
     }
 
@@ -104,15 +114,15 @@ public final class SipData {
     }
 
     /** Every form the pet has had, the current one last: a baby, grown up after 3 goal days, and after every 14 the one that fits how they were reached. */
-    private List<String> forms(List<LocalDate> days, long now) {
+    private List<String> forms(List<LocalDate> days, Map<LocalDate, List<Cup>> byDay) {
         List<String> forms = new ArrayList<>();
         forms.add("drip");
         if (days.size() >= GROWS_UP) forms.add("sprout");
-        for (int end = CHANGES; end <= days.size(); end += CHANGES) forms.add(habit(days, end - CHANGES, end, now));
+        for (int end = CHANGES; end <= days.size(); end += CHANGES) forms.add(habit(days, end - CHANGES, end, byDay));
         return forms;
     }
 
-    private String habit(List<LocalDate> days, int from, int to, long now) {
+    private String habit(List<LocalDate> days, int from, int to, Map<LocalDate, List<Cup>> byDay) {
         int comebacks = 0;
         double early = 0, late = 0, all = 0;
         for (int i = from; i < to; i++) {
@@ -120,10 +130,10 @@ public final class SipData {
             if (i > 0 && !days.get(i - 1).equals(date.minusDays(1))) comebacks++;
             // Only until the goal was reached, so that a later cup can't change the form again on the same day.
             int sum = 0, goal = goalOn(date);
-            List<Cup> cups = cupsOn(date);
+            List<Cup> cups = new ArrayList<>(byDay.getOrDefault(date, new ArrayList<>()));
             cups.sort((a, b) -> Long.compare(a.at, b.at));
             for (Cup cup : cups) {
-                if (sum >= goal || cup.at > now) break;
+                if (sum >= goal) break;
                 sum += cup.ml;
                 int hour = Instant.ofEpochMilli(cup.at).atZone(ZoneId.systemDefault()).getHour();
                 if (hour >= 5 && hour < 12) early += cup.ml;
@@ -140,7 +150,8 @@ public final class SipData {
     /** What the month screen shows. firstDay: the day on which weeks begin */
     public Art.Month month(YearMonth month, long now, DayOfWeek firstDay) {
         LocalDate today = day(now);
-        TreeMap<LocalDate, Integer> totals = totals(now);
+        TreeMap<LocalDate, List<Cup>> byDay = byDay(now);
+        TreeMap<LocalDate, Integer> totals = totals(byDay);
         List<LocalDate> reached = goalDays(totals);
         LocalDate begin = totals.isEmpty() ? today : totals.firstKey();
 
@@ -164,7 +175,7 @@ public final class SipData {
             if (YearMonth.from(reached.get(i)).equals(month)) page.count++;
         }
         page.now = streak(totals, today);
-        page.forms = forms(reached, now);
+        page.forms = forms(reached, byDay);
         int n = reached.size(), left = n < GROWS_UP ? GROWS_UP - n : CHANGES - n % CHANGES;
         page.line = (n < GROWS_UP ? "Grows up in " : n < CHANGES ? "Grows again in " : "May change in ") + left + (left == 1 ? " goal day" : " goal days");
         return page;
@@ -194,7 +205,8 @@ public final class SipData {
     public Look look(long now) {
         LocalDate today = day(now);
         int goal = Math.max(1, goalMl);
-        TreeMap<LocalDate, Integer> totals = totals(now);
+        TreeMap<LocalDate, List<Cup>> byDay = byDay(now);
+        TreeMap<LocalDate, Integer> totals = totals(byDay);
 
         Look look = new Look();
         look.ml = totals.getOrDefault(today, 0);
@@ -213,14 +225,14 @@ public final class SipData {
 
         look.streak = streak(totals, today);
         List<LocalDate> reached = goalDays(totals);
-        look.form = last(forms(reached, now));
+        look.form = last(forms(reached, byDay));
 
         Cup last = newest(now);
         look.since = last == null ? -1 : (int) ((now - last.at) / 60_000);
         if (last != null && now - last.at < EFFECT) look.effect = "drink";
         if (last != null && now - last.at < GROWING && look.ml >= goal && look.ml - last.ml < goal) {
             // This cup reached the goal. Was the pet different without it?
-            look.from = last(forms(reached.subList(0, reached.size() - 1), now));
+            look.from = last(forms(reached.subList(0, reached.size() - 1), byDay));
             if (!look.from.equals(look.form)) look.effect = "grow";
         }
         if (lastPet <= now && now - lastPet < EFFECT && (last == null || lastPet > last.at)) look.effect = "pet";
